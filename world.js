@@ -1,0 +1,208 @@
+import * as T from "three";
+export const { sin, cos, PI, abs, hypot, max, min, sqrt, floor } = Math,
+  tau = PI * 2;
+let seed = 751;
+export const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+  pick = (a) => a[floor(rand() * a.length)];
+export const scene = new T.Scene(),
+  V = T.Vector3,
+  C = T.Color,
+  clamp = (x, a = 0, b = 1) => min(b, max(a, x)),
+  smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+export const lake = (x, z) => hypot(x / 43, (z + 39) / 30);
+export const snow = (x, z) =>
+  smooth((x - z * 0.42 - 48 + sin(z * 0.24) * 3) / 22);
+export function height(x, z) {
+  if (abs(x) < 1.7 && z >= -19 && z < -7) return 0.21;
+  return (
+    0.13 +
+    0.09 * sin(x * 0.4) * sin(z * 0.5) +
+    smooth((max(abs(x), z, -z - 35) - 36) / 40) *
+      (5 + 3 * cos(x * 0.09) * sin(z * 0.12) + 2 * sin(x * 0.22 + z * 0.12)) +
+    smooth((max(abs(x), abs(z)) - 83) / 20) * 12 -
+    1.6 * smooth((1.04 - lake(x, z)) * 6)
+  );
+}
+export const blocks = [],
+  houses = [],
+  paths = [
+    [0, -8, 0, 55],
+    [-49, 9, 51, 9],
+    [-30, -4, -30, 39],
+    [30, -4, 30, 40],
+    [-38, 37, 39, 37],
+    [49, 9, 66, -8],
+    [66, -8, 62, -50],
+    [-48, 9, -60, -38],
+    [0, 55, -28, 76],
+    [0, 55, 35, 71],
+  ];
+export function road(x, z) {
+  let d = 100;
+  for (let [a, b, c, e] of paths) {
+    let u = c - a,
+      v = e - b,
+      t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v));
+    d = min(d, hypot(x - a - u * t, z - b - v * t));
+  }
+  return d;
+}
+export function block(x, z, w, d = w) {
+  blocks.push({ x, z, w, d });
+}
+export function free(x, z) {
+  if (
+    abs(x) > 94 ||
+    abs(z) > 94 ||
+    (lake(x, z) < 1.025 && !(abs(x) < 1.32 && z > -18.65))
+  )
+    return false;
+  for (let b of blocks)
+    if (abs(x - b.x) < b.w + 0.36 && abs(z - b.z) < b.d + 0.36) return false;
+  return true;
+}
+export function group(p, x = 0, y = 0, z = 0) {
+  let g = new T.Group();
+  p.add(g);
+  g.position.set(x, y, z);
+  return g;
+}
+const box = new T.BoxGeometry(),
+  ball = new T.SphereGeometry(1, 20, 14),
+  rock = new T.DodecahedronGeometry(1),
+  pine = new T.ConeGeometry(1, 1, 9),
+  pole = new T.CylinderGeometry(1, 1, 1, 12),
+  mats = new Map(),
+  batches = new Map();
+export const lamps = new T.MeshBasicMaterial({ color: 0xffe9a4 }),
+  glass = new T.MeshStandardMaterial({ color: 0x376680 });
+export function mesh(p, geo, col, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
+  let m = col.isMaterial ? col : mats.get(col);
+  if (!m) {
+    m = new T.MeshStandardMaterial({ color: col, roughness: 0.92 });
+    mats.set(col, m);
+  }
+  let o = new T.Mesh(geo, m);
+  p.add(o);
+  o.position.set(x, y, z);
+  o.scale.set(w, h, d);
+  o.rotation.set(rx, ry, rz);
+  o.castShadow = o.receiveShadow = true;
+  return o;
+}
+export const B = (p, ...a) => mesh(p, box, ...a),
+  S = (p, ...a) => mesh(p, ball, ...a),
+  R = (p, ...a) => mesh(p, rock, ...a),
+  P = (p, ...a) => mesh(p, pole, ...a),
+  K = (p, ...a) => mesh(p, pine, ...a);
+export const land = group(scene);
+export function bake() {
+  land.updateMatrixWorld();
+  land.traverse((o) => {
+    if (!o.isMesh) return;
+    let key =
+      o.geometry.id +
+      "_" +
+      floor(o.matrixWorld.elements[12] / 30) +
+      "_" +
+      floor(o.matrixWorld.elements[14] / 30) +
+      (o.material === glass ? "g" : o.material === lamps ? "l" : "");
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(o);
+  });
+  const white = new T.MeshStandardMaterial({ roughness: 1 });
+  // Fade nearby foliage and posts that would obscure the central character.
+  white.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <clipping_planes_fragment>",
+      `#include <clipping_planes_fragment>
+ float radius=length(vViewPosition.xy);
+ if(vViewPosition.z<3.4&&radius<1.45&&vViewPosition.y<1.0){
+ float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+ if(noise>smoothstep(.55,1.45,radius))discard;
+ }`,
+    );
+  };
+  for (let a of batches.values()) {
+    let m = a[0].material,
+      paint = m !== glass && m !== lamps;
+    let inst = new T.InstancedMesh(a[0].geometry, paint ? white : m, a.length);
+    a.forEach((o, i) => {
+      inst.setMatrixAt(i, o.matrixWorld);
+      if (paint) inst.setColorAt(i, o.material.color);
+    });
+    inst.receiveShadow = true;
+    inst.castShadow = a.length < 600;
+    scene.add(inst);
+  }
+  land.clear();
+  batches.clear();
+}
+export function terrain() {
+  let g = new T.PlaneGeometry(222, 222, 330, 330);
+  g.rotateX(-PI / 2);
+  let pos = g.attributes.position,
+    colors = [];
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i),
+      z = pos.getZ(i),
+      h = height(x, z),
+      d = road(x, z);
+    pos.setY(i, abs(x) < 1.7 && z < -7 && z >= -19 ? -0.45 : h);
+    let c = new C(0x84ba46).lerp(
+      new C(0xd7d961),
+      0.44 +
+        0.21 * sin(x * 0.6 + z * 0.41) +
+        0.2 * cos(z * 0.75) +
+        rand() * 0.13,
+    );
+    c.lerp(new C(0xf6d596), smooth((1.09 - lake(x, z)) * 18))
+      .lerp(new C(0xe7c08a), smooth((2.45 - d + rand() * 0.45) * 2))
+      .lerp(new C(0xe7f6ff), snow(x, z));
+    colors.push(c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  let m = new T.Mesh(
+    g,
+    new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
+  );
+  m.receiveShadow = true;
+  scene.add(m);
+  // Offset rows of irregular stone pavers
+  for (let j = -13; j < 87; j++)
+    for (let i = -64; i < 66; i++) {
+      let x = (i + 0.5 * (j % 2)) * 0.78,
+        z = j * 0.49,
+        d = road(x, z);
+      if (d > 1.95 + rand() * 0.3 || lake(x, z) < 1.05) continue;
+      R(
+        land,
+        pick([0xf3d6ad, 0xf2d2a1, 0xe3bf94, 0xeac795]),
+        x,
+        height(x, z) - 0.028,
+        z,
+        0.44,
+        0.075,
+        0.285,
+        0,
+        rand() * 0.24,
+      );
+    }
+  for (let i = 0; i < 28; i++)
+    B(
+      land,
+      i % 2 ? 0xb87745 : 0xc98958,
+      0,
+      0.135,
+      -7 - i * 0.43,
+      3.4,
+      0.16,
+      0.405,
+    );
+  for (let x of [-1.53, 1.53])
+    for (let z = -8; z > -20; z -= 2.6) {
+      P(land, 0x70412c, x, 0, z, 0.12, 1.65, 0.12);
+      P(land, 0xe7bc87, x, 0.78, z, 0.14, 0.12, 0.14);
+    }
+}

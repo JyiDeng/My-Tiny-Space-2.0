@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>My Tiny Space 2.0 · 晴湖镇</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="loading">正在前往晴湖镇…</div>
+    <header>
+      <button id="clock" title="调整时间">
+        <span id="sun"></span>
+        <div><b id="hour">09:20</b><small id="place">湖畔街</small></div>
+      </button>
+      <nav>
+        <button id="map" title="小镇地图 M"></button
+        ><button id="sound" title="背景音乐"></button
+        ><button id="help" title="玩法说明"></button>
+      </nav>
+    </header>
+    <div id="toast"></div>
+    <div id="stick"><i></i></div>
+    <section id="social">
+      <span></span><button id="hello">招手</button
+      ><button id="follow">同行</button>
+    </section>
+    <footer>
+      <div id="status"></div>
+      <div id="roster"></div>
+    </footer>
+    <aside>
+      <button id="action" title="选择活动"></button
+      ><button id="release"></button>
+    </aside>
+    <div id="tips"><kbd>W A S D</kbd> 移动　拖动转向　滚轮缩放</div>
+    <dialog>
+      <article></article>
+      <button id="close" aria-label="关闭"></button>
+    </dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
