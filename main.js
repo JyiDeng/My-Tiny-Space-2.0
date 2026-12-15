@@ -1,3 +1,4 @@
+import { avatar, overhead } from "./overhead.js";
 import { install } from "./social.js";
 import { animateLake } from "./details.js";
 import * as T from "three";
@@ -40,15 +41,28 @@ import { nightlights, town } from "./town.js";
 import { populate, residents, profiles } from "./people.js";
 import { tick, prepare, reset, schedule } from "./life.js";
 const $ = (s) => document.querySelector(s),
-  canvas = $("#world"),
-  renderer = new T.WebGLRenderer({
-    canvas,
-    antialias: true,
-    preserveDrawingBuffer: false,
-  }),
   camera = new T.PerspectiveCamera(51, 1, 0.045, 520);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+let canvas = $("#world");
+function makeRenderer(target, alpha = false) {
+  try {
+    const context =
+      target.getContext("webgl2", { antialias: true, alpha }) ||
+      target.getContext("webgl2", { alpha });
+    if (context) return new T.WebGLRenderer({ canvas: target, context, alpha });
+  } catch (e) {
+    console.warn(e);
+  }
+  return null;
+}
+const renderer = makeRenderer(canvas);
+if (renderer) {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+} else if (!canvas.getContext("2d")) {
+  const replacement = canvas.cloneNode();
+  canvas.replaceWith(replacement);
+  canvas = replacement;
+}
 function icon(s, i, label = "") {
   let b = $(s);
   b.replaceChildren(createElement(i), label);
@@ -81,8 +95,11 @@ function toast(s) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("#toast").textContent = ""), 2400);
 }
-const portraits = new T.WebGLRenderer({ alpha: true, antialias: true });
+const draw = renderer ? null : overhead(canvas);
+const portraits =
+  renderer && makeRenderer(document.createElement("canvas"), true);
 function portrait(p) {
+  if (!portraits) return avatar(p);
   const r = portraits,
     cam = new T.PerspectiveCamera(32, 1, 0.05, 6),
     set = new T.Scene();
@@ -114,8 +131,8 @@ for (let p of residents) {
   $("#roster").appendChild(b);
   p.btn = b;
 }
-portraits.dispose();
-portraits.forceContextLoss();
+portraits?.dispose();
+portraits?.forceContextLoss();
 function select(p, control = true) {
   if (current !== p || !control)
     for (let q of residents) if (q.follow) reset(q);
@@ -186,8 +203,11 @@ dialog.onclick = (e) => {
 };
 $("#help").onclick = () =>
   panel(
-    "晴湖镇 · 玩法",
-    "用 WASD、方向键或摇杆移动。按住 Shift 可以疾跑，触屏把摇杆推到边缘即可疾跑。拖动画面转向，用滚轮或双指缩放。<p>点头像或按 1 到 6 切换居民。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>点自由生活或按空格，居民会自己走去当天的下一个地点。移动时会重新接管角色。<p>点左上角调整时间。点相机或按 P 下载照片。按 M 打开地图，按 H 隐藏或恢复界面。</p>",
+    renderer ? "晴湖镇 · 玩法" : "晴湖镇 · 俯视模式",
+    (renderer
+      ? ""
+      : "浏览器未能启动 WebGL 2，游戏已切换到俯视模式。要恢复 3D，请在 Chrome 设置的系统页面开启图形加速，重新启动浏览器。<p></p>") +
+      "用 WASD、方向键或摇杆移动。按住 Shift 可以疾跑，触屏把摇杆推到边缘即可疾跑。拖动画面转向，用滚轮或双指缩放。<p>点头像或按 1 到 6 切换居民。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>点自由生活或按空格，居民会自己走去当天的下一个地点。移动时会重新接管角色。<p>点左上角调整时间。点相机或按 P 下载照片。按 M 打开地图，按 H 隐藏或恢复界面。</p>",
   );
 $("#action").onclick = () => {
   panel(current.name + " · " + current.job, "<div>这会儿想做什么？</div>");
@@ -396,7 +416,8 @@ stick.onlostpointercapture = () => {
 $("#photo").onclick = () => {
   try {
     // Redraw immediately because WebGL discards the buffer after presentation.
-    renderer.render(scene, camera);
+    if (renderer) renderer.render(scene, camera);
+    else draw(current, yaw, distance, hour);
     const image = canvas.toDataURL("image/png");
     if (image === "data:,") throw new Error("Empty canvas");
     const link = document.createElement("a");
@@ -440,13 +461,17 @@ window.onresize = () => {
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 0.85 ? 66 : 56;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(
-    min(
-      devicePixelRatio,
-      1.65,
-      Math.sqrt(3300000 / (innerWidth * innerHeight)),
-    ),
+  const ratio = min(
+    devicePixelRatio,
+    1.65,
+    Math.sqrt(3300000 / (innerWidth * innerHeight)),
   );
+  if (!renderer) {
+    canvas.width = innerWidth * ratio;
+    canvas.height = innerHeight * ratio;
+    return;
+  }
+  renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight);
 };
 window.onresize();
@@ -555,6 +580,13 @@ function frame(ms) {
         a.root.rotation.y = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
         b.root.rotation.y = a.root.rotation.y + PI;
       }
+  }
+  if (!renderer) {
+    updateUI();
+    draw(current, yaw, distance, hour);
+    $("#loading").hidden = true;
+    requestAnimationFrame(frame);
+    return;
   }
   let target = current.pos.clone();
   target.y += 1.57;

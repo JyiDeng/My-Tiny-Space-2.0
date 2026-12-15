@@ -4,7 +4,7 @@
 
 网页版在当前浏览器保存居民关系和日记，每天的新闻由游戏随机生成。
 
-[下载单文件游戏](https://github.com/JyiDeng/My-Tiny-Space-2.0/raw/refs/heads/main/docs/index.html)，保存后用支持 WebGL 2 的浏览器打开。游戏可以离线运行。
+[下载单文件游戏](https://github.com/JyiDeng/My-Tiny-Space-2.0/raw/refs/heads/main/docs/index.html)，保存后用支持 WebGL 2 的浏览器打开。游戏可以离线运行。浏览器无法启动 WebGL 2 时，游戏会自动切换到俯视模式。
 
 ![晴湖镇的早晨](preview/day.jpg)
 
