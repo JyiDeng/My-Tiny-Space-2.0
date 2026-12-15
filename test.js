@@ -79,3 +79,14 @@ assert.equal(
 );
 for (const x of [-115, 115])
   for (const offset of [-1, 0, 1]) assert(free(x + offset, x < 0 ? 42 : -42));
+import { townTime, loadClock } from "./town-clock.js";
+const base = loadClock(null, start);
+base.hour = 23.5;
+assert.equal(
+  townTime(loadClock(JSON.stringify(base), start + 120000), start + 120000),
+  1.5,
+);
+assert.equal(townTime({ ...base, rate: 8 }, start + 60000), 7.5);
+assert.equal(townTime({ ...base, rate: 0 }, start + 86400000), 23.5);
+assert.equal(Math.floor(townTime({ ...base, real: true }, start) * 60), 479);
+console.log("Clock reload, midnight, fast, paused and local time passed");

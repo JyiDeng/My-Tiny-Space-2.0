@@ -1,3 +1,4 @@
+import { townTime, loadClock } from "./town-clock.js";
 import { avatar, overhead } from "./overhead.js";
 import { install } from "./social.js";
 import { animateLake } from "./details.js";
@@ -77,10 +78,28 @@ icon("#close", X);
 town();
 populate();
 prepare();
+const clockKey = "tiny-space.clock.v1";
+let savedClock;
+try {
+  savedClock = localStorage.getItem(clockKey);
+} catch {}
+let timing = loadClock(savedClock, Date.now());
+function saveClock() {
+  try {
+    localStorage.setItem(clockKey, JSON.stringify(timing));
+  } catch {
+    toast("浏览器无法保存时钟设置");
+  }
+}
+window.addEventListener("storage", (e) => {
+  if (e.key === clockKey && e.newValue) {
+    timing = loadClock(e.newValue, Date.now());
+    if ($("#now")) showClock();
+  }
+});
 let current = residents[0],
   manual = true,
-  hour = 9.35,
-  rate = 1,
+  hour = townTime(timing, Date.now()),
   yaw = 0,
   pitch = 0.115,
   distance = 6.85,
@@ -151,6 +170,7 @@ function select(p, control = true) {
   else toast(p.name + "会按日程去" + schedule(p, hour)[3]);
 }
 select(current);
+if (!savedClock) saveClock();
 $("#toast").textContent = "";
 $("#release").onclick = () => select(current, !manual);
 function interact(follow) {
@@ -228,33 +248,54 @@ function clock(h) {
     .map((x) => String(x).padStart(2, "0"))
     .join(":");
 }
-$("#clock").onclick = () => {
+function showClock() {
+  hour = townTime(timing, Date.now());
   panel(
     "晴湖镇时间",
-    '<b id="now">' +
-      clock(hour) +
-      '</b><input aria-label="小时" type="range" min="0" max="1439" value="' +
-      floor(hour * 60) +
-      '"><div id="rates">时间流速　</div><p>正常流速下，现实中的 24 分钟等于镇上的一天。</p>',
+    `
+ <div id="modes"><button id="real">现实时间</button><button id="custom">自定义时间</button></div>
+ <b id="now">${clock(hour)}</b>
+ ${
+   timing.real
+     ? "<p>小镇跟随这台设备的本地时间。切回自定义时间后，原来的时钟会按之前的流速继续计时。</p>"
+     : `<input aria-label="小时" type="range" min="0" max="1439" value="${floor(hour * 60)}">
+ <div id="rates">流速　</div><p>正常流速下，现实中的 24 分钟等于镇上的一天。离开后时间照常流逝，暂停时保持不变。</p>`
+ }`,
   );
-  $("input").oninput = (e) => {
-    $("#now").textContent = clock((hour = +e.target.value / 60));
-  };
-  for (let [v, label] of [
+  for (const real of [true, false]) {
+    const btn = $(real ? "#real" : "#custom");
+    btn.classList.toggle("primary", timing.real === real);
+    btn.setAttribute("aria-pressed", String(timing.real === real));
+    btn.onclick = () => {
+      timing.real = real;
+      saveClock();
+      showClock();
+    };
+  }
+  if (timing.real) return;
+  function setClock(h, rate) {
+    timing = { hour: h, at: Date.now(), real: false, rate };
+    hour = h;
+    $("#now").textContent = clock(h);
+    saveClock();
+  }
+  $("input").oninput = (e) => setClock(+e.target.value / 60, timing.rate);
+  for (const [v, label] of [
     [0, "暂停"],
     [1, "正常"],
     [8, "8 倍"],
   ]) {
-    let b = document.createElement("button");
+    const b = document.createElement("button");
     b.textContent = label;
-    b.classList.toggle("primary", rate === v);
+    b.classList.toggle("primary", timing.rate === v);
     b.onclick = () => {
-      rate = v;
+      setClock(townTime(timing, Date.now()), v);
       dialog.close();
     };
     $("#rates").append(b);
   }
-};
+}
+$("#clock").onclick = showClock;
 $("#map").onclick = () => {
   panel(
     "晴湖镇地图",
@@ -540,8 +581,16 @@ function frame(ms) {
   let dt = clamp((ms - previous) / 1000, 0.001, 0.075);
   previous = ms;
   time += dt;
+  hour = townTime(timing, Date.now());
+  if (dialog.open && $("#now")) {
+    const label = clock(hour);
+    if ($("#now").textContent !== label) {
+      $("#now").textContent = label;
+      if ($("input") && !$("input").matches(":active"))
+        $("input").value = floor(hour * 60);
+    }
+  }
   if (!dialog.open) {
-    hour = (hour + (dt * rate) / 60) % 24;
     let a = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft") + joy.x,
       b = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp") + joy.y;
     if ((a || b) && !manual) select(current);
