@@ -173,7 +173,7 @@ const water = new T.Mesh(
     fragmentShader: `varying vec4 proj;varying vec2 p;uniform sampler2D view;uniform float time,light;
  void main(){vec2 uv=proj.xy/proj.w*.5+.5;
  float wave=sin(p.y*430.+sin(p.x*105.+time)+time*2.)+sin(p.y*270.+sin(p.x*58.)*3.-time*1.7);
- vec3 reflection=texture2D(view,vec2(uv.x,1.-uv.y)+vec2(.002,.009)*wave).rgb;
+ vec3 reflection=texture2D(view,vec2(uv.x,1.-uv.y)+vec2(.0018,.0035)*wave).rgb;
  vec3 base=mix(vec3(.012,.32,.53),vec3(.09,.8,.71),smoothstep(.58,1.,length(p)));
  gl_FragColor=vec4(mix(base*light,reflection,.43)+light*(.018*wave+.75*smoothstep(1.91,1.99,wave)),1.);
  #include <colorspace_fragment>
@@ -184,7 +184,8 @@ water.rotation.x = -PI / 2;
 water.position.z = -39;
 water.scale.set(43.7, 30.5, 1);
 scene.add(water);
-let frame = 0;
+const frustum = new T.Frustum(),
+  projection = new T.Matrix4();
 export function lighting(renderer, cam, target, hour, time) {
   let a = ((hour - 6) * PI) / 12,
     day = smooth((sin(a) + 0.18) * 2.4),
@@ -225,10 +226,19 @@ export function lighting(renderer, cam, target, hour, time) {
   lamps.color.set(0xffedb2);
   water.material.uniforms.time.value = time;
   water.material.uniforms.light.value = 0.09 + 0.91 * day;
-  if (++frame % 2 && target.z < 42) {
+  cam.updateMatrixWorld();
+  water.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(
+    projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+  );
+  if (frustum.intersectsObject(water)) {
+    const width = Math.round(768 * Math.min(1, cam.aspect));
+    const height = Math.round(768 * Math.min(1, 1 / cam.aspect));
+    rt.setSize(width, height);
     mirror.copy(cam);
     mirror.position.y *= -1;
-    mirror.up.set(0, -1, 0);
+    // Keep screen right aligned with the main camera. The shader flips Y once.
+    mirror.up.set(0, 1, 0);
     let v = cam.getWorldDirection(new V());
     v.y *= -1;
     mirror.lookAt(v.add(mirror.position));
