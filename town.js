@@ -63,7 +63,7 @@ function chalet(x, z, turn, n, cafe = false) {
     wall = pick([0xffe4ae, 0xfff0ce, 0xfac385, 0xffd4aa]);
   let side = abs(sin(turn)) > 0.5;
   block(x, z, side ? 3.36 : 4, side ? 4 : 3.36);
-  houses.push({ x, z, h: h + 2.8 });
+  houses.push({ x, z, h: y + h + 2.8 });
   B(p, wall, 0, h / 2 - 0.15, 0, w, h + 0.3, 6);
   B(p, 0x947a68, 0, 0.2, 0, w + 0.18, 0.62, 6.18);
   for (let i of [-1, 1]) {
@@ -429,6 +429,50 @@ export function town() {
         t,
       );
     }
+  for (let side of [-1, 1]) {
+    const cx = 115 * side,
+      cz = -42 * side;
+    for (let row of [-1, 1]) {
+      for (let dx of [-12, 0, 12]) {
+        chalet(
+          cx + dx,
+          cz + row * 9,
+          row > 0 ? PI : 0,
+          side > 0 ? 2 : 1,
+          dx === 0,
+        );
+        lamp(cx + dx + 3, cz + row * 3);
+      }
+      for (let i = -4; i <= 4; i++) {
+        const x = cx + i * 4,
+          z = cz + row * 16;
+        tree(x, z, 0.85, side > 0);
+        if (side < 0)
+          for (let j = 0; j < 7; j++)
+            S(
+              land,
+              0xe34424,
+              x + 1.35 * cos(j),
+              height(x, z) + 2.6 + 0.4 * sin(j * 4),
+              z + 1.35 * sin(j),
+              0.21,
+              0.23,
+              0.21,
+            );
+      }
+    }
+  }
+  for (let i = 0; i < 1250; i++) {
+    let x = rand() * 312 - 156,
+      z = rand() * 312 - 156;
+    if (
+      max(abs(x), abs(z)) < 102 ||
+      road(x, z) < 4 ||
+      Math.hypot(abs(x) - 115, abs(z) - 42) < 26
+    )
+      continue;
+    tree(x, z, 0.65 + rand(), x > 0 || z < 0);
+  }
   blooms();
   bake();
 }

@@ -1,3 +1,4 @@
+import { install } from "./social.js";
 import { animateLake } from "./details.js";
 import * as T from "three";
 import {
@@ -141,6 +142,7 @@ function interact(follow) {
     near.follow = on;
     toast(near.name + (on ? "加入了散步" : "回去忙了"));
   } else {
+    chat(current, near, true);
     near.pause = 2.8;
     near.act = "散步";
     near.wave = current.wave = 2.4;
@@ -175,6 +177,7 @@ function panel(title, html) {
   article.innerHTML = "<h2>" + title + "</h2>" + html;
   dialog.showModal();
 }
+const chat = install(residents, panel, toast);
 $("#close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close();
@@ -182,7 +185,7 @@ dialog.onclick = (e) => {
 $("#help").onclick = () =>
   panel(
     "晴湖镇 · 玩法",
-    "用 WASD、方向键或摇杆移动。按住 Shift 可以跑步。拖动画面转向，用滚轮或双指缩放。<p>点头像或按 1 到 6 切换居民。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>点自由生活或按空格，居民会自己走去当天的下一个地点。移动时会重新接管角色。<p>点左上角调整时间。按 M 打开地图，按 H 隐藏或恢复界面。</p>",
+    "用 WASD、方向键或摇杆移动。按住 Shift 可以疾跑，触屏把摇杆推到边缘即可疾跑。拖动画面转向，用滚轮或双指缩放。<p>点头像或按 1 到 6 切换居民。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>点自由生活或按空格，居民会自己走去当天的下一个地点。移动时会重新接管角色。<p>点左上角调整时间。按 M 打开地图，按 H 隐藏或恢复界面。</p>",
   );
 $("#action").onclick = () => {
   panel(current.name + " · " + current.job, "<div>这会儿想做什么？</div>");
@@ -235,16 +238,33 @@ $("#map").onclick = () => {
     "晴湖镇地图",
     '<canvas width="760" height="760"></canvas><div>箭头表示视野方向，圆点表示其他居民。</div>',
   );
+  for (const [place, x, z] of [
+    ["湖畔街", 0, 9],
+    ["苹果村", -115, 42],
+    ["雪松村", 115, -42],
+  ]) {
+    const button = document.createElement("button");
+    button.textContent = "去" + place;
+    button.onclick = () => {
+      select(current);
+      current.pos.set(x, height(x, z) + 0.06, z);
+      focus.copy(current.pos);
+      focus.y += 1.57;
+      dialog.close();
+      toast("到达" + place);
+    };
+    article.append(button);
+  }
   let c = $("article canvas").getContext("2d");
-  c.scale(4, 4);
-  c.translate(95, 95);
+  c.scale(760 / 310, 760 / 310);
+  c.translate(155, 155);
   c.fillStyle = "#afd27c";
-  c.fillRect(-95, -95, 190, 190);
+  c.fillRect(-155, -155, 310, 310);
   c.fillStyle = "#e6f7ff";
   c.beginPath();
-  c.moveTo(16, -95);
-  c.lineTo(95, -95);
-  c.lineTo(95, 90);
+  c.moveTo(-10, -155);
+  c.lineTo(155, -155);
+  c.lineTo(155, 155);
   c.fill();
   for (let [a, b, x, z] of paths) {
     c.strokeStyle = "#ffe6ae";
@@ -261,10 +281,12 @@ $("#map").onclick = () => {
   c.fillStyle = "#aa6943";
   c.fillRect(-1.6, -19, 3.2, 12);
   for (let h of houses) c.fillRect(h.x - 3.5, h.z - 3.5, 7, 7);
-  c.font = "bold 6px sans-serif";
+  c.font = "bold 9px sans-serif";
   c.textAlign = "center";
   c.fillStyle = "#20444a";
   for (let [s, x, z] of [
+    ["苹果村", -115, 26],
+    ["雪松村", 115, -58],
     ["晴湖", 0, -40],
     ["雪岭", 66, -32],
     ["松林", -65, -26],
@@ -406,23 +428,27 @@ function updateUI() {
   }
   $("#hour").textContent = clock(hour);
   $("#place").textContent =
-    snow(x, z) > 0.5
-      ? "雪岭"
-      : z < -8 && abs(x) < 2 && z > -20
-        ? "湖心栈桥"
-        : x < -44
-          ? "松林"
-          : z > 48
-            ? "南草甸"
-            : z > 32
-              ? "花园街"
-              : z < -5
-                ? "晴湖岸"
-                : x > 20
-                  ? "东街"
-                  : x < -20
-                    ? "西街"
-                    : "湖畔街";
+    hypot(x + 115, z - 42) < 25
+      ? "苹果村"
+      : hypot(x - 115, z + 42) < 25
+        ? "雪松村"
+        : snow(x, z) > 0.5
+          ? "雪岭"
+          : z < -8 && abs(x) < 2 && z > -20
+            ? "湖心栈桥"
+            : x < -44
+              ? "松林"
+              : z > 48
+                ? "南草甸"
+                : z > 32
+                  ? "花园街"
+                  : z < -5
+                    ? "晴湖岸"
+                    : x > 20
+                      ? "东街"
+                      : x < -20
+                        ? "西街"
+                        : "湖畔街";
   $("#status").textContent =
     current.name +
     "　·　" +
@@ -466,9 +492,9 @@ function frame(ms) {
       x: a * cos(yaw) + b * sin(yaw),
       z: b * cos(yaw) - a * sin(yaw),
       speed:
-        down("ShiftLeft", "ShiftRight") || hypot(joy.x, joy.y) > 0.95
-          ? 6
-          : 3.35,
+        down("ShiftLeft", "ShiftRight") || hypot(joy.x, joy.y) > 0.88
+          ? 12
+          : 5.2,
     };
     for (let p of residents)
       tick(p, dt, time, hour, manual ? current : null, input);
@@ -491,6 +517,7 @@ function frame(ms) {
           time < (b.greeted || 0)
         )
           continue;
+        chat(a, b);
         a.wave = b.wave = a.pause = b.pause = 1.65;
         a.greeted = b.greeted = time + 28;
         a.root.rotation.y = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);

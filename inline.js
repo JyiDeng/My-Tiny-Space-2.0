@@ -24,3 +24,6 @@ fs.writeFileSync(path, html);
 fs.mkdirSync("docs", { recursive: true });
 fs.copyFileSync(path, "docs/index.html");
 console.log(html.length);
+if (!fs.existsSync("docs/daily.js"))
+  fs.writeFileSync("docs/daily.js", "window.townNews={}");
+fs.copyFileSync("docs/daily.js", "dist/daily.js");

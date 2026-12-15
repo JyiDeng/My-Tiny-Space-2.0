@@ -93,7 +93,7 @@ for (let layer = 0; layer < 3; layer++) {
         t = j / 24,
         q = a + t * 0.085;
       let r =
-        101 +
+        237 +
         layer * 32 +
         t * 37 +
         cos(q * 17) * 6 +

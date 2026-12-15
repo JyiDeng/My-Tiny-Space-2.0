@@ -14,18 +14,32 @@ export const snow = (x, z) =>
   smooth((x - z * 0.42 - 48 + sin(z * 0.24) * 3) / 22);
 export function height(x, z) {
   if (abs(x) < 1.7 && z >= -19 && z < -7) return 0.21;
-  return (
+  const west = smooth((32 - hypot(x + 115, z - 42)) / 12);
+  const east = smooth((32 - hypot(x - 115, z + 42)) / 12);
+  const base =
     0.13 +
     0.09 * sin(x * 0.4) * sin(z * 0.5) +
     smooth((max(abs(x), z, -z - 35) - 36) / 40) *
       (5 + 3 * cos(x * 0.09) * sin(z * 0.12) + 2 * sin(x * 0.22 + z * 0.12)) +
-    smooth((max(abs(x), abs(z)) - 83) / 20) * 12 -
-    1.6 * smooth((1.04 - lake(x, z)) * 6)
-  );
+    smooth((max(abs(x), abs(z)) - 79) / 54) *
+      (10 + 7 * sin(x * 0.06) * cos(z * 0.07) + 5 * cos(z * 0.105)) +
+    smooth((max(abs(x), abs(z)) - 150) / 24) * 22 -
+    1.6 * smooth((1.04 - lake(x, z)) * 6);
+  return base * (1 - west - east) + west * 6 + east * 15;
 }
 export const blocks = [],
   houses = [],
   paths = [
+    [-49, 9, -96, 42],
+    [-96, 42, -135, 42],
+    [66, -8, 96, -42],
+    [96, -42, 135, -42],
+    [-60, -38, -40, -96],
+    [-40, -96, 40, -96],
+    [40, -96, 62, -50],
+    [-28, 76, -55, 115],
+    [-55, 115, 55, 115],
+    [55, 115, 35, 71],
     [0, -8, 0, 55],
     [-49, 9, 51, 9],
     [-30, -4, -30, 39],
@@ -47,17 +61,34 @@ export function road(x, z) {
   }
   return d;
 }
+const cells = new Map();
+const cell = (x, z) => Math.floor(x / 8) * 1000 + Math.floor(z / 8);
 export function block(x, z, w, d = w) {
-  blocks.push({ x, z, w, d });
+  const obstacle = { x, z, w, d };
+  blocks.push(obstacle);
+  for (
+    let i = Math.floor((x - w - 0.36) / 8);
+    i <= Math.floor((x + w + 0.36) / 8);
+    i++
+  )
+    for (
+      let j = Math.floor((z - d - 0.36) / 8);
+      j <= Math.floor((z + d + 0.36) / 8);
+      j++
+    ) {
+      const k = i * 1000 + j;
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push(obstacle);
+    }
 }
 export function free(x, z) {
   if (
-    abs(x) > 94 ||
-    abs(z) > 94 ||
+    abs(x) > 154 ||
+    abs(z) > 154 ||
     (lake(x, z) < 1.025 && !(abs(x) < 1.32 && z > -18.65))
   )
     return false;
-  for (let b of blocks)
+  for (let b of cells.get(cell(x, z)) || [])
     if (abs(x - b.x) < b.w + 0.36 && abs(z - b.z) < b.d + 0.36) return false;
   return true;
 }
@@ -139,7 +170,7 @@ export function bake() {
   batches.clear();
 }
 export function terrain() {
-  let g = new T.PlaneGeometry(222, 222, 330, 330);
+  let g = new T.PlaneGeometry(352, 352, 460, 460);
   g.rotateX(-PI / 2);
   let pos = g.attributes.position,
     colors = [];
@@ -158,7 +189,7 @@ export function terrain() {
     );
     c.lerp(new C(0xf6d596), smooth((1.09 - lake(x, z)) * 18))
       .lerp(new C(0xe7c08a), smooth((2.45 - d + rand() * 0.45) * 2))
-      .lerp(new C(0xe7f6ff), snow(x, z));
+      .lerp(new C(0xe7f6ff), snow(x, z) * (1 - smooth((2.5 - d) * 2) * 0.65));
     colors.push(c.r, c.g, c.b);
   }
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));

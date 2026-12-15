@@ -8,7 +8,7 @@ populate();
 prepare();
 assert(!free(0, -30));
 assert(!free(9, 1));
-assert(!free(95, 0));
+assert(!free(155, 0));
 let time = 0;
 for (let p of residents) {
   for (let hour of [9, 12, 15, 18, 20, 23, 2, 6]) {
@@ -47,3 +47,35 @@ tick(guest, 0.05, time, 16, null);
 assert(guest.path.length && guest.goal.slot === 4);
 assert(guest.pos.distanceTo(waiting) < 0.12);
 console.log("Companion walk, takeover and time change passed");
+import { community } from "./social.js";
+const start = new Date(2026, 11, 13, 7, 59).getTime();
+const sim = community(["桃桃", "松子"], {}, start);
+sim.advance(start);
+assert(!sim.data.day);
+sim.advance(start + 60000, {
+  "2026-12-13": {
+    a: "桃桃",
+    b: "松子",
+    place: "雪松村",
+    text: "测试",
+    delta: 4,
+  },
+});
+assert(sim.data.event.ai);
+const saved = JSON.parse(JSON.stringify(sim.data));
+const restored = community(["桃桃", "松子"], saved, start + 86400000);
+assert.equal(restored.advance(start + 60000), 0);
+restored.advance(start + 86460000);
+assert.equal(restored.data.day, "2026-12-14");
+assert.equal(restored.advance(start + 86460000), 0);
+console.log("Daily event, reload and offline catch-up passed");
+assert.equal(
+  community(
+    ["桃桃", "松子"],
+    { last: Math.floor(start / 1800000) },
+    start,
+  ).advance(start),
+  0,
+);
+for (const x of [-115, 115])
+  for (const offset of [-1, 0, 1]) assert(free(x + offset, x < 0 ? 42 : -42));

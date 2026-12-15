@@ -12,15 +12,15 @@ import {
   clamp,
 } from "./world.js";
 import { residents, pose } from "./people.js";
-const N = 377,
+const N = 617,
   size = N * N,
   grid = new Uint8Array(size),
   prev = new Int32Array(size),
   queue = new Int32Array(size);
-const X = (i) => (i % N) * 0.5 - 94,
-  Z = (i) => floor(i / N) * 0.5 - 94;
+const X = (i) => (i % N) * 0.5 - 154,
+  Z = (i) => floor(i / N) * 0.5 - 154;
 function index(x, z) {
-  return Math.round((z + 94) * 2) * N + Math.round((x + 94) * 2);
+  return Math.round((z + 154) * 2) * N + Math.round((x + 154) * 2);
 }
 function clear(x, z, a, b) {
   let n = Math.ceil(hypot(a - x, b - z) * 6);
@@ -104,8 +104,13 @@ const plans = [
   [6, 8, 0, 1, 10, 9, 5, 6],
 ];
 export function schedule(p, h) {
+  if (p.meeting && h >= 11 && h < 14) return p.meeting;
   let slot = [5, 8, 11, 14, 17, 19, 22, 24].findIndex((t) => h < t),
     spot = spots[plans[p.id][slot]];
+  if (slot === 4 && [1, 4].includes(p.id))
+    return p.id === 1
+      ? [115, -42, "拍照", "雪松村", slot]
+      : [-115, 42, "工作", "苹果村", slot];
   let task = spot[2];
   if (p.id === 0 && spot[3] === "面包店") task = "送面包";
   if (p.id === 1 && task === "散步") task = "拍照";
@@ -181,7 +186,7 @@ export function tick(p, dt, t, h, controlled, input) {
         a - p.pos.x,
         b - p.pos.z,
         dt,
-        follow ? 4.15 : 1.45 + p.id * 0.12,
+        follow ? 13 : 1.45 + p.id * 0.12,
       );
       if (hypot(a - p.pos.x, b - p.pos.z) < 0.045) p.path.shift();
       else if (speed < 0.01) p.goal = null;

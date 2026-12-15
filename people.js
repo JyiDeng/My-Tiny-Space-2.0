@@ -278,7 +278,7 @@ export function populate() {
 }
 export function pose(p, dt, time, speed) {
   let { id, root, body, head, eyes, arms, legs, book, act } = p;
-  p.phase += speed * dt * 3.6;
+  p.phase += min(speed, 5.5) * dt * 3.6;
   p.wave = max(0, p.wave - dt);
   let walk = min(1, speed * 0.75),
     s = sin(p.phase) * walk,
@@ -294,7 +294,9 @@ export function pose(p, dt, time, speed) {
         : abs(s) * 0.079 + sin(time * 2.4 + id) * 0.013) -
       body.position.y) *
     ease;
-  body.rotation.x += ((rest ? -PI / 2 : walk * 0.13) - body.rotation.x) * ease;
+  body.rotation.x +=
+    ((rest ? -PI / 2 : walk * (speed > 7 ? 0.32 : 0.13)) - body.rotation.x) *
+    ease;
   head.rotation.x = read ? 0.28 : sin(time * 2 + id) * 0.038;
   head.rotation.y = walk ? 0 : sin(time * 1.48 + id) * 0.18;
   eyes.scale.y = (time + id * 0.314) % 3.85 < 0.135 ? 0.075 : 1;
