@@ -407,3 +407,27 @@ input {
 body.clean > *:not(#world, dialog) {
   display: none !important;
 }
+@media (max-width: 374px) {
+  nav {
+    gap: 4px;
+  }
+  nav button {
+    width: 36px;
+    height: 36px;
+  }
+  #clock {
+    padding-right: 8px;
+    gap: 4px;
+  }
+  #sun {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 380px) {
+  #help {
+    position: fixed;
+    top: 70px;
+    right: 12px;
+  }
+}

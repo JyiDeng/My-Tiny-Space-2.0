@@ -3,6 +3,7 @@ import { animateLake } from "./details.js";
 import * as T from "three";
 import {
   createElement,
+  Camera,
   Map as MapIcon,
   Sun,
   Moon,
@@ -53,6 +54,7 @@ function icon(s, i, label = "") {
   b.replaceChildren(createElement(i), label);
   if (b.title) b.setAttribute("aria-label", b.title);
 }
+icon("#photo", Camera);
 icon("#map", MapIcon);
 icon("#sound", VolumeX);
 icon("#help", HelpCircle);
@@ -185,7 +187,7 @@ dialog.onclick = (e) => {
 $("#help").onclick = () =>
   panel(
     "晴湖镇 · 玩法",
-    "用 WASD、方向键或摇杆移动。按住 Shift 可以疾跑，触屏把摇杆推到边缘即可疾跑。拖动画面转向，用滚轮或双指缩放。<p>点头像或按 1 到 6 切换居民。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>点自由生活或按空格，居民会自己走去当天的下一个地点。移动时会重新接管角色。<p>点左上角调整时间。按 M 打开地图，按 H 隐藏或恢复界面。</p>",
+    "用 WASD、方向键或摇杆移动。按住 Shift 可以疾跑，触屏把摇杆推到边缘即可疾跑。拖动画面转向，用滚轮或双指缩放。<p>点头像或按 1 到 6 切换居民。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>点自由生活或按空格，居民会自己走去当天的下一个地点。移动时会重新接管角色。<p>点左上角调整时间。点相机或按 P 下载照片。按 M 打开地图，按 H 隐藏或恢复界面。</p>",
   );
 $("#action").onclick = () => {
   panel(current.name + " · " + current.job, "<div>这会儿想做什么？</div>");
@@ -391,6 +393,34 @@ stick.onlostpointercapture = () => {
   joy = { x: 0, y: 0 };
   $("#stick i").style.transform = "";
 };
+$("#photo").onclick = () => {
+  try {
+    // Redraw immediately because WebGL discards the buffer after presentation.
+    renderer.render(scene, camera);
+    const image = canvas.toDataURL("image/png");
+    if (image === "data:,") throw new Error("Empty canvas");
+    const link = document.createElement("a");
+    const now = new Date();
+    const stamp = [
+      now.getFullYear(),
+      now.getMonth() + 1,
+      now.getDate(),
+      now.getHours(),
+      now.getMinutes(),
+      now.getSeconds(),
+    ]
+      .map((n) => String(n).padStart(2, "0"))
+      .join("-");
+    link.download = "晴湖镇_" + $("#place").textContent + "_" + stamp + ".png";
+    link.href = image;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    toast("已拍照，请在浏览器下载记录中查看");
+  } catch {
+    toast("照片生成失败，请刷新后重试");
+  }
+};
 window.onkeydown = (e) => {
   if (dialog.open) return;
   keys.add(e.code);
@@ -398,6 +428,8 @@ window.onkeydown = (e) => {
   if (e.repeat) return;
   if (/^[1-6]$/.test(e.key)) select(residents[+e.key - 1]);
   if (e.code === "Space") $("#release").click();
+  if (e.code === "KeyP" && !e.ctrlKey && !e.metaKey && !e.altKey)
+    $("#photo").click();
   if (e.code === "KeyM") $("#map").click();
   if (e.code === "KeyH") document.body.classList.toggle("clean");
   if (e.code === "KeyE") interact(false);
