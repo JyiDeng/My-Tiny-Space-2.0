@@ -1,0 +1,384 @@
+.puzzle {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 4px;
+  position: relative;
+  isolation: isolate;
+  padding: 8px 10px 10px;
+  border: 2px solid #62442b;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 2px #efbd70,
+    inset 0 0 0 4px #925834,
+    0 2px #c2945a;
+  background:
+    repeating-linear-gradient(0deg, #81412115 0 1px, transparent 1px 8px),
+    linear-gradient(#edba73, #ce8041);
+}
+.puzzle button {
+  margin: 0;
+}
+.puzzle .tool {
+  width: min(30%, 108px);
+  padding: 0 1px 4px;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0.05em;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  gap: 1px;
+  text-shadow: 0 1px #fff1b1;
+}
+.puzzle .tool svg {
+  display: block;
+  width: min(72px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  transition: transform 0.22s ease;
+  filter: drop-shadow(0 3px 1px #5b241a50);
+}
+.puzzle .tool:focus-visible {
+  outline-offset: 0;
+  outline-color: #bd3128;
+}
+.puzzle.solved .tool:disabled {
+  filter: none;
+  opacity: 0.88;
+}
+.puzzle .tool:active svg {
+  transform: translateY(2px) scale(0.91);
+}
+.puzzle .tool:enabled:hover {
+  filter: brightness(1.08);
+}
+.results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin: 8px 0 -5px;
+  min-height: 51px;
+}
+.puzzle-hint {
+  color: #225650;
+  font-size: 14px;
+  text-align: center;
+  flex: 1;
+}
+.results .primary {
+  margin: 0;
+  flex-shrink: 0;
+}
+.solved + .results .puzzle-hint {
+  text-align: left;
+}
+.seal-board {
+  flex-wrap: wrap;
+  background: radial-gradient(ellipse at 50% 65%, #fff7d8 0%, #ebc584 95%);
+}
+.seal-board .tool {
+  max-width: 123px;
+}
+.stamp-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-basis: 100%;
+  margin: 2px 2px 1px;
+  padding: 3px 0;
+  background: linear-gradient(105deg, #ffeab7, #fffadd 50%, #ffebbf);
+  box-shadow: 0 1px 3px #69322e50;
+  border: 1px solid #c58e47;
+}
+.stamp-strip:before {
+  content: "";
+  width: 62%;
+  position: absolute;
+  top: 50%;
+  border-top: 2px dotted #a16a3677;
+}
+.stamp-strip span {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 46px;
+  aspect-ratio: 1;
+  border: 2px dashed #cd9f69;
+  background: #fff4cd;
+  border-radius: 50%;
+  transform: rotate(-9deg);
+}
+.stamp-strip span:nth-child(2) {
+  transform: rotate(7deg);
+}
+.stamp-strip span.pressed {
+  border-color: transparent;
+}
+.stamp-strip svg {
+  width: 100%;
+  height: 100%;
+  display: none;
+}
+.stamp-strip .pressed svg {
+  display: block;
+  animation: stamp-ink 0.24s both;
+}
+@keyframes stamp-ink {
+  from {
+    transform: scale(1.34);
+    opacity: 0.3;
+  }
+  64% {
+    transform: scale(0.92);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.13);
+  }
+}
+.lamp-board,
+.star-board {
+  background-color: #193645;
+  background-image:
+    radial-gradient(circle at 10px 25px, #ffebba99 0 1px, transparent 1.4px),
+    radial-gradient(circle at 58px 9px, #e1f0f076 0 1px, transparent 1.4px),
+    radial-gradient(ellipse at 50% 120%, #387c88 0%, transparent 77%);
+  background-size:
+    75px 59px,
+    96px 37px,
+    100% 100%;
+}
+.lamp-board {
+  padding-top: 16px;
+}
+.lamp-board:after {
+  content: "";
+  position: absolute;
+  inset: 16px 4% 4px;
+  border-inline: 6px solid #8c4d2d;
+  box-shadow:
+    inset 2px 0 #de9b4b,
+    inset -2px 0 #de9b4b;
+  z-index: -1;
+}
+.lamp-board:before {
+  content: "";
+  height: 6px;
+  box-shadow:
+    0 2px #472b21,
+    inset 0 2px #da8f4d;
+  background: #934829;
+  left: 3%;
+  right: 3%;
+  top: 10px;
+  position: absolute;
+}
+.lamp-board .tool {
+  color: #d6e9e5;
+  text-shadow: 0 1px #062636;
+  font-size: 13px;
+  white-space: nowrap;
+  letter-spacing: 0;
+  gap: 4px;
+}
+.lamp-board .tool:before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 8px;
+  background: #edb965;
+  box-shadow: 1px 0 #663228;
+}
+.lamp-board .tool:focus-visible {
+  outline-color: #fff5be;
+}
+.lamp-board .tool:enabled:hover {
+  translate: none;
+}
+.lamp-board .tool svg {
+  width: min(75px, 98%);
+  transform-origin: 50% 5%;
+}
+.lamp-board .tool:active svg {
+  transform: rotate(-10deg);
+}
+.lamp-board .glass {
+  fill: #5093a0;
+  transition: fill 0.2s;
+}
+.lamp-board .fire {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.lamp-board .lit {
+  color: #ffdb86;
+}
+.lamp-board .lit svg {
+  filter: drop-shadow(0 3px 9px #ffad3aab);
+}
+.lamp-board .lit .glass {
+  fill: #ffbf47;
+}
+.lamp-board .lit .fire {
+  opacity: 1;
+}
+.lamp-board.solved .lit svg {
+  animation: swing 0.65s ease-out;
+}
+@keyframes swing {
+  0% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+  85% {
+    transform: rotate(-2deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+.attic-board {
+  padding: 12px 7px 14px;
+}
+.attic-board .tool {
+  padding: 5px 2px;
+  background: #ffe3a6;
+  box-shadow:
+    0 3px 3px #7e442a70,
+    inset 0 0 0 2px #9d612e,
+    inset 0 0 0 4px #fff5d8;
+  border-radius: 4px;
+}
+.attic-board .tool.seen:after {
+  content: "✓";
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 19px;
+  line-height: 19px;
+  border-radius: 50%;
+  border: 1.5px solid #fff0b4;
+  text-align: center;
+  background: #126054;
+  color: #fffbe1;
+  text-shadow: none;
+  box-shadow: 0 2px 2px #592e21aa;
+}
+.attic-board .tool[aria-pressed="true"] {
+  background: #fff3cc;
+  box-shadow:
+    inset 0 0 0 3px #246753,
+    0 0 0 2px #fff2ad,
+    0 5px 3px #733b2266;
+}
+.star-board {
+  gap: 7px;
+  padding: 10px;
+}
+.star-board button {
+  font-size: 13px;
+  min-height: 44px;
+  padding: 5px clamp(7px, 2vw, 18px);
+  flex-shrink: 0;
+}
+.star-board .dial,
+.star-board .dial * {
+  touch-action: none;
+}
+.dial {
+  width: min(36vw, 156px);
+  aspect-ratio: 1;
+  min-width: 0;
+  cursor: grab;
+  border-radius: 50%;
+}
+.dial:active {
+  cursor: grabbing;
+}
+.dial > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 1px #091d2bae);
+}
+.scope {
+  transform-origin: 80px 80px;
+  transition: transform 0.28s cubic-bezier(0.26, 0.86, 0.34, 1.15);
+}
+.beacon {
+  filter: drop-shadow(0 0 4px #ffca4e);
+}
+.solved .beacon {
+  fill: #fff3ad;
+  filter: drop-shadow(0 0 8px #ffbc35);
+}
+@media (max-width: 415px), (max-height: 710px) {
+  .puzzle .tool svg {
+    max-width: 60px;
+  }
+  .stamp-strip span {
+    width: 37px;
+  }
+  .puzzle .tool,
+  .lamp-board .tool {
+    font-size: 12px;
+  }
+  .results {
+    min-height: 46px;
+  }
+  .puzzle-hint {
+    font-size: 13px;
+  }
+  .results .primary {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .lamp-board,
+  .attic-board {
+    padding-inline: 11px;
+  }
+  .dial {
+    max-width: 124px;
+  }
+}
+@media (max-height: 520px) and (min-width: 650px) {
+  dialog:has(.puzzle) {
+    width: min(868px, 96vw);
+    padding: 18px 20px;
+  }
+  article:has(.puzzle) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 15px;
+    align-items: center;
+  }
+  article:has(.puzzle) > h2 {
+    grid-column: span 2;
+    margin-bottom: 7px;
+  }
+  article:has(.puzzle) .chapter-art {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  article:has(.puzzle) > p {
+    grid-column: 1;
+    grid-row: 3;
+    margin: 6px 0 0;
+  }
+  .puzzle {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .results {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 2px 0;
+  }
+}

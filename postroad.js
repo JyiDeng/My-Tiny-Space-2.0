@@ -8,6 +8,7 @@ import shelters from "./art/shelters.webp?inline";
 import lanterns from "./art/lanterns.webp?inline";
 import reply from "./art/reply.webp?inline";
 import { lookup, sailed } from "./journey-data.js";
+import { setupPuzzle } from "./post-tools.js";
 import { region } from "./world.js";
 
 const $ = (s) => document.querySelector(s);
@@ -38,7 +39,7 @@ export const chapters = [
     "六间避雨棚",
     "枫糖岛",
     "听栗栗讲旧事",
-    "栗栗从阁楼的木箱里翻出三样东西。她请你逐件看看，猜猜第一批镇民为什么住到了湖边。",
+    "栗栗从阁楼的木箱里翻出三样东西。她请你逐件看看，找找第一批镇民在湖边住过的痕迹。",
     "三十年前，山洪冲断了六条回村的路。邮差在湖边搭了六间避雨棚，每间挂了一盏灯。失散的六家人循着灯光找到彼此，留在了湖边。今天的晴湖镇就从那六间棚子开始。",
   ],
   [
@@ -138,6 +139,7 @@ export function postroad({
   }
   function finish(c) {
     if (page() !== c || !arrived(c.site)) return;
+    delete story.puzzle;
     story.step++;
     note(get().name + "在" + c.site.name + "找到了线索 · " + c.title);
     const reward = awards(20);
@@ -152,86 +154,27 @@ export function postroad({
     if (c.i === 6) return send();
     headline(c.title, c.image, "第" + ord[c.i] + "章 · " + c.site.name);
     write("p", c.intro);
-    const choices = write("div", "", "puzzle");
-    const hint = write("div", "", "puzzle-hint");
-    const done = button("收好线索", () => finish(c));
-    done.className = "primary";
-    done.hidden = true;
-    if (c.i === 1) {
-      const solution = ["苹果", "松树", "水波"];
-      let n = 0;
-      for (const name of ["水波", "苹果", "松树"])
-        button(
-          name,
-          () => {
-            n = solution[n] === name ? n + 1 : 0;
-            hint.textContent = n
-              ? solution.slice(0, n).join("　·　")
-              : "印记没接上。再看一眼路过的地方。";
-            done.hidden = n !== 3;
-            if (n === 3) choices.querySelectorAll("button").forEach((b) => (b.disabled = true));
-          },
-          choices,
-        );
-    } else if (c.i === 2) {
-      let switches = [true, false, true];
-      const sync = () => {
-        [...choices.children].forEach((b, i) => {
-          b.classList.toggle("lit", switches[i]);
-          b.setAttribute("aria-pressed", switches[i]);
-          b.textContent = ord[i] + "号灯 · " + (switches[i] ? "亮" : "灭");
-        });
-        done.hidden = switches.join() !== "false,true,false";
-        hint.textContent = done.hidden ? "轻触灯罩可以开关。" : "枫糖岛来信号了。";
-      };
-      switches.forEach((_, i) =>
-        button(
-          "",
-          () => {
-            switches[i] = !switches[i];
-            sync();
-          },
-          choices,
-        ),
-      );
-      sync();
-    } else if (c.i === 3) {
-      let seen = new Set();
-      for (const [k, v] of [
-        ["旧船票", "票上写着六个村名，终点全是同一段木栈桥。"],
-        ["一串钥匙", "六把钥匙都贴着避雨棚的号码。"],
-        ["灯罩", "灯罩内侧刻着六家人的姓。"],
-      ]) {
-        const b = button(
-          k,
-          () => {
-            seen.add(k);
-            b.classList.add("lit");
-            hint.textContent = v;
-            done.hidden = seen.size < 3;
-          },
-          choices,
-        );
-      }
-    } else if (c.i === 4) {
-      let dir = 0;
-      button("向左转", () => turn(-1), choices);
-      const needle = write("span", "↑", "needle", choices);
-      button("向右转", () => turn(1), choices);
-      function turn(n) {
-        dir += n;
-        needle.style.transform = "rotate(" + dir * 45 + "deg)";
-        const i = ((dir % 8) + 8) % 8;
-        hint.textContent = ["北", "东北", "东 · 塔顶的灯", "东南", "南", "西南", "西", "西北"][i];
-        done.hidden = i !== 2;
-      }
-      turn(0);
-    } else {
-      choices.remove();
-      hint.remove();
-      done.hidden = false;
-      done.textContent = c.i ? "展开船票" : "拆开信封";
+    if (c.i === 0 || c.i === 5) {
+      button(c.i ? "展开船票" : "拆开信封", () => finish(c)).className = "primary";
+      return;
     }
+    const board = write("div", "", "puzzle");
+    const foot = write("div", "", "results");
+    const hint = write("div", "", "puzzle-hint", foot);
+    const done = button("收好线索", () => finish(c), foot);
+    done.className = "primary";
+    setupPuzzle({
+      index: c.i,
+      board,
+      hint,
+      done,
+      button,
+      stored: story.puzzle,
+      save(value) {
+        story.puzzle = value;
+        persist();
+      },
+    });
   }
   function send() {
     if (story.pending) return show();

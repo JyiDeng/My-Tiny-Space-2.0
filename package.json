@@ -8,7 +8,7 @@
     "build": "vite build --base=./ && node inline.js",
     "smoke": "npm run build && node smoke.mjs",
     "test:post": "node morning-test.mjs",
-    "test:browser": "npm run smoke && node clock-test.mjs && node adventure-test.mjs && node unlock-test.mjs && node photo-test.mjs && NO_GL=1 node photo-test.mjs && node voyage-test.mjs && WEBGL=1 node resident-test.mjs && node atlas-test.mjs && node edition-test.mjs && node memento-test.mjs && node frame-test.mjs && FLAT=1 node frame-test.mjs",
+    "test:browser": "npm run smoke && node clock-test.mjs && node adventure-test.mjs && node unlock-test.mjs && node photo-test.mjs && NO_GL=1 node photo-test.mjs && node voyage-test.mjs && node puzzle-test.mjs && WEBGL=1 node resident-test.mjs && node atlas-test.mjs && node edition-test.mjs && node memento-test.mjs && node frame-test.mjs && FLAT=1 node frame-test.mjs",
     "test:all": "npm test && npm run test:post && npm run test:browser"
   },
   "repository": {

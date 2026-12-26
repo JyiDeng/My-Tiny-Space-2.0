@@ -858,44 +858,6 @@ summary {
   color: #815032;
   margin-bottom: 6px;
 }
-.puzzle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: #6a462013;
-  padding: 7px;
-  border: 1px dashed #b1844d;
-}
-.puzzle button {
-  margin-inline: 0;
-}
-.puzzle .lit {
-  background: #ffd058;
-  box-shadow:
-    0 2px #bb7f2c,
-    0 0 15px #efac2e8f;
-}
-.puzzle-hint {
-  color: var(--teal);
-  margin-top: 8px;
-  text-align: center;
-}
-.needle {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  background: #1b514e;
-  box-shadow:
-    inset 0 0 0 3px #f6d07c,
-    0 0 0 2px #915329;
-  font-size: 30px;
-  color: #ffdda0;
-  border-radius: 50%;
-  transition: transform 0.3s;
-}
 .level {
   display: flex;
   gap: 12px;
