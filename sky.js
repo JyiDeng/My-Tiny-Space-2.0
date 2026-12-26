@@ -80,6 +80,7 @@ Object.assign(sun.shadow.camera, {
 sun.shadow.normalBias = 0.025;
 sun.shadow.bias = -0.00022;
 // Continuous serrated ridges, with snow above the tree line
+const ridges = group(scene);
 for (let layer = 0; layer < 3; layer++) {
   let points = [],
     colors = [],
@@ -114,7 +115,7 @@ for (let layer = 0; layer < 3; layer++) {
     g.setAttribute(key, new T.Float32BufferAttribute(data, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  scene.add(
+  ridges.add(
     new T.Mesh(
       g,
       new T.MeshStandardMaterial({
@@ -166,7 +167,9 @@ water.scale.set(43.7, 30.5, 1);
 scene.add(water);
 const frustum = new T.Frustum(),
   projection = new T.Matrix4();
-export function lighting(renderer, cam, target, hour, time) {
+export function lighting(renderer, cam, target, hour, time, indoors = false) {
+  ridges.visible = !indoors;
+  clouds.visible = !indoors;
   let a = ((hour - 6) * PI) / 12,
     day = smooth((sin(a) + 0.18) * 2.4),
     warm = 1 - smooth(abs(sin(a)) / 0.54);
@@ -208,7 +211,7 @@ export function lighting(renderer, cam, target, hour, time) {
   frustum.setFromProjectionMatrix(
     projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
   );
-  if (frustum.intersectsObject(water)) {
+  if (!indoors && frustum.intersectsObject(water)) {
     const width = Math.round(768 * Math.min(1, cam.aspect));
     const height = Math.round(768 * Math.min(1, 1 / cam.aspect));
     rt.setSize(width, height);

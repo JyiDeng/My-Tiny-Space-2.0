@@ -216,35 +216,98 @@ export function build() {
   }
   block(2.8, 9, 1.25, 0.55);
   const room = group(scene, 600, 0, 0);
+  room.visible = false;
   room.add(new T.PointLight(0xffdfb3, 23, 12));
   room.children[0].position.y = 3.3;
   for (let i = -7; i <= 7; i++)
     B(room, i % 2 ? 0xdb9965 : 0xe3ad78, 0, -0.08, i * 0.61, 10, 0.16, 0.6);
+  B(room, 0x8c4e2a, 0, -0.116, 0, 10, 0.16, 9.3);
+  B(room, 0xffeacf, 0, 4.83, 0, 10.2, 0.19, 9.3);
+  for (let j = -2; j <= 2; j++) B(room, wood, j * 2, 4.59, 0, 0.18, 0.33, 9);
   for (let i of [-1, 1]) {
     B(room, cream, i * 5, 2, 0, 0.16, 6, 9);
     B(room, cream, 0, 2, i * 4.5, 10, 6, 0.16);
     B(room, wood, 0, 0.2, i * 4.37, 10, 0.4, 0.15);
+    B(room, wood, i * 4.86, 0.2, 0, 0.14, 0.4, 9);
+    for (const side of [-1, 1]) B(room, wood, i * 4.82, 2.31, side * 4.32, 0.21, 4.62, 0.23);
+    B(room, wood, 0, 4.32, i * 4.33, 10, 0.26, 0.22);
+    B(room, wood, 4.82 * i, 4.32, 0, 0.17, 0.26, 9);
   }
   B(room, wood, 0, 1.25, 4.37, 1.76, 2.5, 0.16);
+  for (let i = -2; i <= 2; i++) B(room, 0x874429, 0.342 * i, 1.26, 4.275, 0.324, 2.38, 0.048);
+  for (let side of [-1, 1]) {
+    B(room, wood, side * 0.954, 1.295, 4.257, 0.122, 2.59, 0.16);
+    for (const y of [0.59, 1.69]) B(room, 0xb5683a, side * 0.397, y, 4.235, 0.654, 0.814, 0.06);
+  }
+  B(room, wood, 0, 2.57, 4.26, 2.23, 0.144, 0.204);
   S(room, lamps, 0.56, 1.15, 4.25, 0.09, 0.09, 0.09);
   B(room, wood, 0, 2.15, -4.35, 2.62, 2.15, 0.14);
   for (let i of [-1, 1])
     for (let j of [-1, 1]) B(room, 0x80cddd, i * 0.6, 2.15 + j * 0.48, -4.24, 1.1, 0.87, 0.1);
+  B(room, wood, 0, 1.07, -4.14, 3.16, 0.145, 0.54);
+  B(room, wood, 0, 3.36, -4.14, 3.64, 0.101, 0.109);
+  for (let side of [-1, 1]) {
+    S(room, 0xf2a845, side * 1.876, 3.36, -4.137, 0.112, 0.112, 0.112);
+    for (const y of [1.52, 2.51])
+      B(room, 0xc1ecf6, side * 0.78, y, -4.18, 0.053, 0.6, 0.017, 0, 0, -0.51);
+  }
+  B(room, wood, -3, 0.78, -4.19, 2.34, 1.49, 0.22);
   B(room, wood, -3, 0.36, -3, 2.22, 0.73, 2.66);
   B(room, 0xfff6de, -3, 0.96, -3.84, 1.58, 0.28, 0.65);
+  S(room, 0xfff4db, -3, 1.095, -3.787, 0.83, 0.167, 0.31);
   B(room, wood, 3, 0.55, -3, 2.6, 1.1, 1.6);
+  B(room, 0xba7441, 3, 1.092, -3, 2.75, 0.124, 1.71);
+  for (const side of [-1, 1]) {
+    for (let n = 0; n < 2; n++) {
+      const y = 0.338 + n * 0.46;
+      B(room, 0xc07a45, 3 + side * 0.631, y, -2.177, 1.206, 0.402, 0.072);
+      S(room, 0xffba4a, 3 + side * 0.631, y, -2.086, 0.079, 0.079, 0.074);
+    }
+  }
+  // A low amber shade, with its attachment above the walking and camera space.
+  const pendant = group(room, 2.8, 0, -2.56);
+  P(pendant, wood, 0, 4.223, 0, 0.031, 1.098, 0.031);
+  P(pendant, 0xb66034, 0, 3.768, 0, 0.241, 0.18, 0.241);
+  S(pendant, lamps, 0, 3.445, 0, 0.329, 0.313, 0.329);
+  K(pendant, 0xd86439, 0, 3.634, 0, 0.601, 0.344, 0.601);
+  P(pendant, 0xffac43, 0, 3.476, 0, 0.594, 0.037, 0.594);
   const decor = profiles.map((p, i) => {
     const g = group(room);
     B(g, p[1], -3, 0.79, -2.64, 2.27, 0.25, 1.95);
+    for (const z of [-3.44, -3.341, -1.91]) B(g, cream, -3, 0.92, z, 2.29, 0.022, 0.056);
+    for (let side of [-1, 1]) {
+      for (let j = -1; j <= 1; j++) {
+        const x = side * (1.38 + j * 0.136);
+        S(g, j === 0 ? p[4] : p[1], x, 2.25, -4.094, 0.124, 1.09, 0.092, 0, 0, side * 0.041);
+      }
+      B(g, cream, side * 1.372, 1.964, -3.983, 0.503, 0.122, 0.074);
+      S(g, p[4], side * 1.372, 1.962, -3.92, 0.067, 0.069, 0.034);
+    }
+    // Owner's colours also repeat in the braided rug and window ties.
     P(g, p[1], 0, 0.016, 0, 2.05, 0.026, 1.6);
     P(g, p[4], 0, 0.034, 0, 1.8, 0.015, 1.37);
-    prop(
+    P(g, cream, 0, 0.046, 0, 1.63, 0.01, 1.231);
+    P(g, p[1], 0, 0.054, 0, 1.54, 0.009, 1.16);
+    for (let n = 0; n < 12; n++) {
+      const t = (n * Math.PI) / 6;
+      B(g, p[4], Math.sin(t) * 1.13, 0.06, Math.cos(t) * 0.841, 0.16, 0.009, 0.16, 0, t + 0.785);
+    }
+    P(g, p[4], 0, 0.063, 0, 0.515, 0.008, 0.427);
+    P(g, cream, 0, 0.071, 0, 0.325, 0.008, 0.25);
+    const plated = i === 0 || i === 6;
+    if (plated) {
+      P(g, 0x7cb9b1, 3, 1.178, -3, 0.92, 0.048, 0.683);
+      P(g, cream, 3, 1.21, -3, 0.862, 0.02, 0.649);
+    }
+    const display = prop(
       g,
-      ["面包", "相机", "种花", "画画", "松果", "写信", "钓鱼", "枫糖", "观星"][i],
+      ["面包", "相机", "种花", "画画", "松果", "写信", "湖鱼", "枫糖", "观星"][i],
       3,
-      1.57,
-      -3,
-    ).scale.setScalar(2);
+      0,
+      i === 8 ? -3.15 : -3,
+    );
+    display.scale.setScalar(2);
+    display.position.y = (plated ? 1.22 : 1.154) - new T.Box3().setFromObject(display).min.y;
     for (let k = 0; k < 5; k++)
       B(
         g,
@@ -259,5 +322,52 @@ export function build() {
     B(g, wood, 3, 2.21, -4.25, 2.53, 0.12, 0.38);
     return g;
   });
-  return (id) => decor.forEach((o, i) => (o.visible = i === id));
+  // The wall print uses the published illustration. The save holds its date only.
+  const frame = group(room, 4.81, 2.35, 0.73);
+  frame.rotation.y = -Math.PI / 2;
+  B(frame, 0x6e3929, 0, 0, 0, 3.68, 2.6, 0.13);
+  B(frame, 0xffbc55, 0, 0, 0.08, 3.51, 2.45, 0.05);
+  B(frame, 0x874729, 0, 0, 0.107, 3.44, 2.38, 0.037);
+  B(frame, 0xfff7df, 0, 0, 0.128, 3.31, 2.24, 0.025);
+  for (const side of [-1, 1])
+    for (const h of [-1, 1])
+      B(frame, 0xffcf6b, 1.741 * side, 1.2 * h, 0.122, 0.122, 0.122, 0.026, 0, 0, 0.785);
+  const print = new T.Mesh(
+    new T.PlaneGeometry(3.08, 2.053),
+    new T.MeshBasicMaterial({ color: 0xfff9ec }),
+  );
+  print.position.z = 0.152;
+  frame.add(print);
+  let active = null;
+  const decorate = (id, url, failed) => {
+    room.visible = id != null;
+    decor.forEach((o, i) => (o.visible = i === id));
+    frame.visible = false;
+    decorate.image = null;
+    active?.dispose();
+    active = null;
+    print.material.map = null;
+    if (!url) return;
+    active = new T.TextureLoader().load(
+      url,
+      (t) => {
+        if (active !== t) {
+          t.dispose();
+          return;
+        }
+        t.colorSpace = T.SRGBColorSpace;
+        const aspect = t.image.width / t.image.height;
+        print.scale.set(Math.min(1, aspect / 1.5), Math.min(1, 1.5 / aspect), 1);
+        print.material.map = t;
+        print.material.needsUpdate = true;
+        frame.visible = true;
+        decorate.image = t.image;
+      },
+      undefined,
+      () => {
+        if (room.visible) failed?.();
+      },
+    );
+  };
+  return decorate;
 }

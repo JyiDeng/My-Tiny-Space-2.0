@@ -16,6 +16,9 @@ export function community(names, state = {}, now = Date.now()) {
     ...state,
   };
   if (data.day && data.event) data.history[data.day] ??= data.event;
+  // The embedded issue arrives before the web feed. Keep this save's original
+  // start date when it does, so a late feed can still deliver missed issues.
+  data.firstIssue ??= data.day || dayToday(data.last * period);
   const score = (a, b) => data.bonds[pair(a, b)] || 0;
   function log(msg) {
     data.log.unshift(msg);
@@ -53,14 +56,9 @@ export function community(names, state = {}, now = Date.now()) {
       const already = data.history[day];
       data.history[day] = e;
       // A fresh installation can read old editions without inheriting years of scores.
-      if (
-        day === dayToday(time) ||
-        day > new Date(data.last * period).toLocaleDateString("sv-SE")
-      ) {
-        if (!already) {
-          record(e.a, e.b, e.delta, e.text, time, day + " · 画报");
-          count++;
-        }
+      if (!already && (day >= data.firstIssue || day === dayToday(time))) {
+        record(e.a, e.b, e.delta, e.text, time, day + " · 画报");
+        count++;
       }
       if (!data.day || day >= data.day) {
         data.day = day;
@@ -87,6 +85,8 @@ export function install({
   level,
   inside,
   meet,
+  memories,
+  frameArt,
 }) {
   const names = residents.slice(0, 6).map((p) => p.name);
   const town = community(names, read("social")),
@@ -116,6 +116,7 @@ export function install({
       town.encounter(a.name, b.name, script, location, timeLabel());
       const diff = score(a, b) - before;
       const watched = [a, b].includes(focus());
+      memories.remember(a, b, script, location);
       const { first, written } = recordScene(
         data,
         script,
@@ -185,7 +186,13 @@ export function install({
     syncPlan();
     save();
     if (reading && data.day && data.day !== previous)
-      calendar(data, panel, reading === previous || reading === data.day ? data.day : reading);
+      calendar(
+        data,
+        panel,
+        reading === previous || reading === data.day ? data.day : reading,
+        false,
+        frameArt,
+      );
     if (count > 1) toast("日记新增了 " + count + " 条消息");
   }
   mark();
@@ -203,7 +210,7 @@ export function install({
     }
   });
   $("#calendar").onclick = () => {
-    calendar(data, panel);
+    calendar(data, panel, undefined, false, frameArt);
     checkIssues();
   };
   const list = (heading, container) => {
@@ -264,6 +271,11 @@ export function install({
             : "每天亲眼看完第一场互动，第二天就会收到朋友的来信。"),
     );
     if (!inside()) {
+      if (memories.all.length) {
+        const revisit = add("button", "一起留下的纪念 · " + memories.all.length);
+        revisit.onclick = memories.list;
+        revisit.className = "revisit-link";
+      }
       const active = residents.slice(0, 6).filter((q) => q !== focus() && !q.away);
       const button = add("button", "找朋友一起玩");
       button.onclick = () => {

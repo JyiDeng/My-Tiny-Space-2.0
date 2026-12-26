@@ -1,5 +1,7 @@
 import {
   free,
+  block,
+  hitsBlock,
   accessible,
   abs,
   hypot,
@@ -24,6 +26,7 @@ function index(x, z) {
   return Math.round((z + 154) * 2) * N + Math.round((x + 154) * 2);
 }
 function clear(x, z, a, b, pass = free) {
+  if (hitsBlock(x, z, a, b)) return false;
   let n = Math.ceil(hypot(a - x, b - z) * 6);
   for (let i = 1; i <= n; i++)
     if (!pass(x + ((a - x) * i) / n, z + ((b - z) * i) / n)) return false;
@@ -31,6 +34,17 @@ function clear(x, z, a, b, pass = free) {
 }
 export function prepare() {
   for (let i = 0; i < size; i++) grid[i] = +free(X(i), Z(i));
+}
+// Update just the walking cells touched by a new snowman or wind chime.
+export function addLandmark(x, z, radius) {
+  block(x, z, radius);
+  const start = index(x, z);
+  const reach = Math.ceil((radius + 0.36) * 2) + 1;
+  for (let a = -reach; a <= reach; a++)
+    for (let b = -reach; b <= reach; b++) {
+      const i = start + a + b * N;
+      if (i >= 0 && i < size) grid[i] = +free(X(i), Z(i));
+    }
 }
 export function route(pos, x, z, avoid = []) {
   const pass = (a, b) => free(a, b) && avoid.every((q) => hypot(a - q.pos.x, b - q.pos.z) > 1.24);
@@ -197,30 +211,36 @@ export function move(p, dx, dz, dt, speed) {
       p.act = q.act = "摔倒";
       return 0;
     }
-    const side = a * uz - b * ux > 0 ? -1 : 1;
-    const u = (-b * side) / hypot(a, b),
-      v = (a * side) / hypot(a, b);
-    if (
-      free(x + u * dist, z + v * dist) &&
-      accessible(p, x + u * dist) &&
-      residents.every(
-        (o) => p === o || o.away || hypot(x + u * dist - o.pos.x, z + v * dist) >= 1.23,
-      )
-    ) {
-      pos.x += u * dist;
-      pos.z += v * dist;
-      return speed;
+    // Slide around the neighbour in the direction of travel. A pier or wall
+    // may leave room on only one side.
+    const preferred = a * uz - b * ux > 0 ? 1 : -1;
+    for (const side of [preferred, -preferred]) {
+      const u = (-b * side) / hypot(a, b),
+        v = (a * side) / hypot(a, b);
+      if (
+        free(x + u * dist, z + v * dist) &&
+        !hitsBlock(x, z, x + u * dist, z + v * dist) &&
+        accessible(p, x + u * dist) &&
+        residents.every(
+          (o) => p === o || o.away || hypot(x + u * dist - o.pos.x, z + v * dist) >= 1.23,
+        )
+      ) {
+        pos.x += u * dist;
+        pos.z += v * dist;
+        return speed;
+      }
     }
     return 0;
   }
   const open = (a, b) =>
     free(a, b) &&
+    !hitsBlock(x, z, a, b) &&
     accessible(p, a) &&
     residents.every((q) => q === p || q.away || hypot(a - q.pos.x, b - q.pos.z) >= 1.23);
   if (open(x + ux * dist, z + uz * dist)) {
     pos.x += ux * dist;
     pos.z += uz * dist;
-  } else if (open(x + ux * dist, z)) pos.x += ux * dist;
+  } else if (abs(ux) > 0.0001 && open(x + ux * dist, z)) pos.x += ux * dist;
   else if (open(x, z + uz * dist)) pos.z += uz * dist;
   return hypot(pos.x - x, pos.z - z) / dt;
 }

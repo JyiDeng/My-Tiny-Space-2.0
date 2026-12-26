@@ -98,7 +98,42 @@ export function block(x, z, w, d = w) {
       cells.get(k).push(obstacle);
     }
 }
+// A line can cross the corner of a solid object between two walk samples.
+// Test the full segment against every box in the cells it passes through.
+export function hitsBlock(x, z, a, b) {
+  const dx = a - x,
+    dz = b - z;
+  const n = max(1, Math.ceil(max(abs(dx), abs(dz)) / 8));
+  const cx = (x + a) / 2,
+    cz = (z + b) / 2,
+    rx = abs(dx) / 2,
+    rz = abs(dz) / 2;
+  let u = floor(x / 8),
+    v = floor(z / 8);
+  for (let k = 1; k <= n; k++) {
+    const r = floor((x + (dx * k) / n) / 8),
+      s = floor((z + (dz * k) / n) / 8);
+    for (let i = min(u, r); i <= max(u, r); i++)
+      for (let j = min(v, s); j <= max(v, s); j++) {
+        const local = cells.get(i * 1000 + j);
+        if (!local) continue;
+        for (const o of local) {
+          const w = o.w + 0.36,
+            d = o.d + 0.36;
+          const ex = cx - o.x,
+            ez = cz - o.z;
+          if (abs(ex) >= rx + w || abs(ez) >= rz + d) continue;
+          if (abs(dx * ez - dz * ex) < abs(dx) * d + abs(dz) * w) return true;
+        }
+      }
+    u = r;
+    v = s;
+  }
+  return false;
+}
 export function free(x, z) {
+  for (const b of cells.get(cell(x, z)) || [])
+    if (abs(x - b.x) < b.w + 0.36 && abs(z - b.z) < b.d + 0.36) return false;
   if (x > 154) {
     if (x > 500) return abs(x - 600) < 4.4 && abs(z) < 3.9 && !(z < -1.55 && abs(x - 600) > 1.25);
     if (x <= 435 && abs(z) < 1.78) return true;
@@ -118,8 +153,6 @@ export function free(x, z) {
   }
   if (abs(x) > 154 || abs(z) > 154 || (lake(x, z) < 1.025 && !(abs(x) < 1.32 && z > -18.65)))
     return false;
-  for (let b of cells.get(cell(x, z)) || [])
-    if (abs(x - b.x) < b.w + 0.36 && abs(z - b.z) < b.d + 0.36) return false;
   return true;
 }
 export function group(p, x = 0, y = 0, z = 0) {

@@ -81,10 +81,12 @@ export function issueFeed(deliver) {
     if (last !== dayToday()) refresh();
   };
 }
-function artURL(day, e) {
-  if (e.image !== "post/" + day + ".webp") return null;
+export function artURL(day, e) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > dayToday()) return null;
+  const file = "post/" + day + ".webp";
+  if (e && e.image !== file) return null;
   if (day === "2026-12-26") return firstArt;
-  return (import.meta.env.DEV ? "./docs/" : "./") + e.image;
+  return (import.meta.env.DEV ? "./docs/" : "./") + file;
 }
 function add(parent, tag, txt, cls = "") {
   const el = document.createElement(tag);
@@ -106,8 +108,9 @@ function pageArt(container, day, e, open) {
   pic.src = url;
   f.append(pic);
   f.onclick = open;
+  return pic;
 }
-export function calendar(data, panel, selected, full = false) {
+export function calendar(data, panel, selected, full = false, frame) {
   const days = Object.keys(data.history)
     .filter((d) => d <= dayToday())
     .sort();
@@ -117,12 +120,41 @@ export function calendar(data, panel, selected, full = false) {
     m = date.getMonth(),
     today = dateKey(new Date());
   const e = selected <= dayToday() ? data.history[selected] : null;
-  const open = (d = selected, large = false) => calendar(data, panel, d, large);
+  const open = (d = selected, large = false) => calendar(data, panel, d, large, frame);
   if (full && e) {
     panel("画报原图", '<div class="folio"></div>');
     const box = $(".folio");
-    pageArt(box, selected, e, () => open());
+    const pic = pageArt(box, selected, e, () => open());
     add(box, "p", e.text);
+    if (frame && pic) {
+      const wall = frame(),
+        hung = wall.date === selected;
+      const bind = add(
+        box,
+        "button",
+        hung ? "取下这幅画" : "挂在" + wall.name + "家",
+        hung ? "" : "primary",
+      );
+      bind.id = "hang";
+      bind.disabled = !hung && !pic.naturalWidth;
+      pic.onload = () => {
+        bind.disabled = false;
+      };
+      bind.onclick = () => {
+        wall.set(hung ? null : selected);
+        open(selected, true);
+      };
+      if (hung) {
+        const see = add(
+          box,
+          "button",
+          wall.here ? "看看墙上的画" : "去" + wall.name + "家门口",
+          "primary",
+        );
+        see.id = "seeFrame";
+        see.onclick = wall.visit;
+      }
+    }
     add(box, "button", "返回画报").onclick = () => open();
     return;
   }
@@ -173,6 +205,14 @@ export function calendar(data, panel, selected, full = false) {
   add(box, "small", selected + "　·　" + e.place, "stamp-date");
   add(box, "b", e.a + "和" + e.b + "　" + (e.delta > 0 ? "好感 +" : "好感 ") + e.delta);
   add(box, "p", e.text);
+  if (frame && e.image) {
+    const wall = frame();
+    add(
+      box,
+      "button",
+      wall.date === selected ? "已挂在" + wall.name + "家" : "放大或装框",
+    ).onclick = () => open(selected, true);
+  }
   const prev = days.filter((d) => d < selected).at(-1),
     next = days.find((d) => d > selected);
   if (prev) button(".story", "上一期", prev);

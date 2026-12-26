@@ -524,6 +524,9 @@ kbd {
 #nearby:empty {
   display: none;
 }
+#nearby #door svg {
+  display: none;
+}
 #social span {
   color: #ffe498;
   margin-right: 4px;
@@ -2323,4 +2326,58 @@ dialog:has(.stamps) {
   .stamps {
     gap: 7px 5px;
   }
+}
+/* Decorations the residents leave behind */
+#revisit,
+.revisit-link {
+  color: #fff6df;
+  background: linear-gradient(#398585, #175957);
+  text-shadow: 0 1px #164541;
+}
+.mementos {
+  margin-block: 12px;
+}
+.kept {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #c49e65;
+  padding: 10px 0;
+}
+.kept .subhead {
+  margin: 0;
+  color: var(--teal);
+}
+.kept .muted {
+  font-size: 13px;
+}
+.kept button {
+  flex-shrink: 0;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 17px;
+}
+.swatches button {
+  padding: 6px 4px;
+  flex-direction: column;
+}
+.swatches button:before {
+  content: "";
+  width: 26px;
+  height: 16px;
+  display: block;
+  background: var(--dye);
+  border: 1px solid #754622;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px #ffffff44,
+    inset 0 -2px #542c2829;
+}
+.swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }

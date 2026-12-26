@@ -46,6 +46,7 @@ function lightpost(parent, x, z, high = 2.8) {
 function bellgate(x, lock) {
   const g = group(land, x, 0, 0);
   for (const s of [-1, 1]) {
+    block(x, 2.23 * s, 0.19);
     P(g, cedar, 0, 2.1, 2.23 * s, 0.19, 4.2, 0.19);
     P(g, brass, 0, 1.72, 2.23 * s, 0.21, 0.17, 0.21);
     P(g, pine, 0, 3.6, 2.23 * s, 0.29, 0.28, 0.29);
@@ -477,7 +478,7 @@ export function coast() {
     }
   }
   for (let i = 0; i < 3; i++) bellgate(crossings[i], true);
-  bellgate(202, false);
+  bellgate(196.65, false);
   for (let x = 158; x < 430; x += 12.9)
     if (islets.every(([cx, r]) => Math.abs(x - cx) > r + 1))
       lightpost(land, x, (Math.floor(x / 12.9) % 2 ? 1 : -1) * 2);

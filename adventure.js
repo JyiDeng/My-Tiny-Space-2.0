@@ -6,6 +6,9 @@ import { build, prop } from "./scenery.js";
 import { sites, lookup, patches, nowTask, levelFor, dayWishes } from "./journey-data.js";
 import { atlas } from "./atlas.js";
 import { postroad } from "./postroad.js";
+import { mementos } from "./mementos.js";
+import { withinReach } from "./encounters.js";
+import { artURL } from "./journal.js";
 const $ = (s) => document.querySelector(s);
 const dist = (p, x, z) => Math.hypot(p.pos.x - x, p.pos.z - z);
 function spot(x, z, avoid = []) {
@@ -64,6 +67,34 @@ export function adventure({
   const bag = (p) => (save.bags[p.id] ??= {});
   const add = (p, k, n = 1) => (bag(p)[k] = (bag(p)[k] || 0) + n);
   const inside = () => !!room;
+  const canWatch = (p) => !room && allowed(p, region(get().pos.x));
+  const frames = (save.frames ??= {});
+  function furnish() {
+    const url = artURL(frames[room.id]);
+    decorate(room.id, url, () => toast("墙上的插画暂时没有载入，稍后可以再来。"));
+    return url;
+  }
+  function frameArt() {
+    const owner = room || get(),
+      id = owner.id;
+    return {
+      name: owner.name,
+      date: frames[id],
+      here: !!room,
+      set(date) {
+        if (date) frames[id] = date;
+        else delete frames[id];
+        if (room) furnish();
+        persist();
+      },
+      visit() {
+        if (room) {
+          dialog.close();
+          center(get(), null, null, true);
+        } else travel(...homes[id], owner.name + "家");
+      },
+    };
+  }
   function persist() {
     save.player = get().id;
     save.positions = residents.map((p) => p.outside || [p.pos.x, p.pos.z]);
@@ -217,18 +248,18 @@ export function adventure({
         () => {
           watch(q);
           if (friend) findFriend(friend);
-          else travel(s.x, s.z, s.name);
+          else travel(s.x, s.z, s.name, null, s.kept);
         },
       );
       b.className = "friend-choice";
       b.prepend(q.btn.querySelector("img").cloneNode());
     }
   }
-  function travel(x, z, name, friendTarget = null) {
+  function travel(x, z, name, friendTarget = null, kept = null) {
     const p = get(),
       r = region(x);
     if (room || r >= level() || riding) return;
-    if (!allowed(p, r)) return changeTraveler({ x, z, name }, friendTarget);
+    if (!allowed(p, r)) return changeTraveler({ x, z, name, kept }, friendTarget);
     const friend = residents.find((q) => q.follow);
     dialog.close();
     takeControl();
@@ -261,7 +292,7 @@ export function adventure({
         friendTarget.root.rotation.y = Math.atan2(p.pos.x - x, p.pos.z - z);
         p.root.rotation.y = friendTarget.root.rotation.y + Math.PI;
       }
-      center(p, friendTarget);
+      center(p, friendTarget, kept);
       persist();
       $("#transit b").textContent = "已抵达" + name;
       setTimeout(() => {
@@ -326,7 +357,9 @@ export function adventure({
     function enter() {
       if (dist(p, ...homes[owner.id]) > 2.35) return;
       room = owner;
-      decorate(owner.id);
+      $("#map").before($("#door"));
+      $("#map").hidden = true;
+      const framed = furnish();
       takeControl();
       for (const q of residents) {
         q.sceneAction?.cancel();
@@ -340,7 +373,7 @@ export function adventure({
         q.root.rotation.y = q === p ? Math.PI : 0;
       }
       dialog.close();
-      center();
+      center(framed ? p : null, null, null, !!framed);
       persist();
       if (p !== owner) note(p.name + "来" + owner.name + "家做客。");
     }
@@ -356,6 +389,9 @@ export function adventure({
   function exit() {
     if (!room) return;
     room = null;
+    $("#pickup").before($("#door"));
+    $("#map").hidden = false;
+    decorate(null);
     for (const p of residents) {
       p.away = false;
       if (p.outside) {
@@ -381,7 +417,7 @@ export function adventure({
     line(desc + "可以用一份面包和你换吗？", "revelation");
     line(p.name + "有 " + (bag(p)[want] || 0) + " 份" + want + "。", "inventory");
     const b = button("交换", () => {
-      if (!bag(p)[want] || dist(q, p.pos.x, p.pos.z) > 3.8 || q === p) return;
+      if (!bag(p)[want] || !withinReach(p, q)) return;
       add(p, want, -1);
       add(q, want);
       add(p, "面包");
@@ -521,6 +557,20 @@ export function adventure({
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     });
   }
+  const memories = mementos({
+    save,
+    clock,
+    residents,
+    get,
+    inside,
+    travel,
+    button,
+    panel,
+    line,
+    note,
+    toast,
+    persist,
+  });
   const quest = postroad({
     save,
     get,
@@ -583,7 +633,7 @@ export function adventure({
     nearby = near;
     for (const q of residents) {
       q.level = level();
-      q.btn.hidden = room ? q !== p : !allowed(q, r);
+      q.btn.hidden = room ? q !== p : !canWatch(q);
       if (q.saidGoodbye) {
         q.saidGoodbye = false;
         toast(q.name + "在路口挥了挥手，留在了家乡。");
@@ -591,7 +641,7 @@ export function adventure({
     }
     $("#release").hidden = !!room;
     $("#map").disabled = !!room;
-    $("#trade").hidden = !near || dist(near, p.pos.x, p.pos.z) > 3.8;
+    $("#trade").hidden = !near || !withinReach(near, p);
     $("#backHome").hidden = !!room || (r === 0 && Math.hypot(p.pos.x, p.pos.z) < 45) || !!p.trip;
     $("#trip").hidden = !p.trip;
     if (p.trip)
@@ -633,12 +683,16 @@ export function adventure({
       ["do", site?.act],
     ]) {
       const el = $("#" + id);
-      el.hidden = !text || !!p.trip || !!p.sceneAction;
-      if (text && el.textContent !== text) el.textContent = text;
+      const leaving = room && id === "door";
+      el.hidden = !text || !!p.trip || (!!p.sceneAction && !leaving);
+      if (id === "door") el.disabled = !!(leaving && p.sceneAction);
+      if (text && el.textContent !== text)
+        (id === "door" ? el.querySelector("span") : el).textContent = text;
     }
     if (room || site || r)
       $("#place").textContent = room ? room.name + "家" : site?.name || "海上栈道";
     quest.update();
+    memories.update(time, t.day);
     $("#inspect").hidden ||= !!p.trip || !!p.sceneAction;
   }
   window.addEventListener("pagehide", persist);
@@ -652,12 +706,17 @@ export function adventure({
     frame,
     start,
     inside,
+    canWatch,
+    host: () => room?.id,
     findFriend,
     deliver,
     photo: () => earn("photo"),
     nodes,
     level,
     story: quest.story,
+    memories,
+    frameArt,
+    picture: () => decorate.image,
     riding: () => riding,
   };
 }

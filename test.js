@@ -97,6 +97,23 @@ assert.equal(restored.score("松子", "桃桃"), before - 3);
 assert.equal(restored.advance(start + 86460000, nextEdition), 0);
 assert.equal(restored.score("松子", "桃桃"), before - 3);
 assert.equal(restored.advance(start + 86460000), 0);
+const returnDay = start + 4 * 86400000 + 60000;
+const missed = Object.fromEntries(
+  [15, 16, 17].map((n) => [
+    "2026-12-" + n,
+    { ...nextEdition["2026-12-14"], delta: 4, text: "测试画报 " + n },
+  ]),
+);
+const away = community(["桃桃", "松子"], structuredClone(restored.data), returnDay);
+// Load the built-in issue and the web feed separately, just as the browser does.
+away.advance(returnDay, nextEdition);
+assert.equal(away.advance(returnDay, missed), 3);
+assert.equal(away.advance(returnDay, missed), 0);
+assert.equal(away.score("松子", "桃桃"), before - 3 + 12);
+const fresh = community(["桃桃", "松子"], {}, returnDay);
+assert.equal(fresh.advance(returnDay, { ...nextEdition, ...missed }), 1);
+assert.equal(fresh.score("松子", "桃桃"), 4);
+assert.equal(Object.keys(fresh.data.history).length, 4);
 console.log("Daily event, reload and offline catch-up passed");
 assert.equal(
   community(["桃桃", "松子"], { last: Math.floor(start / 1800000) }, start).advance(start),
@@ -279,4 +296,40 @@ console.log(
   "Camera stayed outside all four walls of " +
     houses.length +
     " houses and inside the visit room",
+);
+
+import { craftSpot } from "./mementos.js";
+import { addLandmark } from "./life.js";
+import { duetView } from "./camera.js";
+import { V } from "./world.js";
+for (const name of ["花园街", "松林", "南草甸", "雪松村", "雪岭", "东渡口", "风铃屿", "雾灯台"]) {
+  const s = sites.find((site) => site.name === name);
+  const a = { pos: new V(s.x, 0.1, s.z) },
+    b = { pos: new V(s.x + 1.85, 0.1, s.z) };
+  const m = craftSpot(a, b, name, [a, b]);
+  assert(m && free(m.x, m.z), name);
+  assert(Math.hypot(m.x - s.x, m.z - s.z) > 1.5);
+  if (name === "风铃屿" || name === "雪松村") {
+    addLandmark(m.x, m.z, name === "风铃屿" ? 0.086 : 0.385);
+    assert(!free(m.x, m.z));
+    const start = { x: m.x - 1.7, z: m.z };
+    const detour = route(start, m.x + 1.7, m.z);
+    assert(detour.length > 1);
+    let { x, z } = start;
+    for (const [u, v] of detour) {
+      for (let i = 1; i <= 20; i++)
+        assert(free(x + ((u - x) * i) / 20, z + ((v - z) * i) / 20), name + " detour");
+      x = u;
+      z = v;
+    }
+    assert(Math.hypot(x - (m.x + 1.7), z - m.z) < 0.1);
+  }
+}
+const pairAtGate = { a: { pos: new V(196.65, 0.061, 0) }, b: { pos: new V(198.5, 0.061, 0) } };
+const midpoint = new V(197.575, 1.48, 0);
+const viewScore = (angle) =>
+  duetView(midpoint, new V(Math.sin(angle), 0, Math.cos(angle)), 6, false, boxes, pairAtGate);
+assert(viewScore(0.57) > viewScore(0));
+console.log(
+  "All eight outdoor keepsake locations, new obstacles and both faces in a camera shot passed",
 );

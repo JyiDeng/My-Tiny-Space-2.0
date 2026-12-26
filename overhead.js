@@ -240,7 +240,7 @@ function archipelago(c, level) {
       for (let i = -3; i <= 3; i++)
         dot(c, x + i * 0.33, -3.5 + i * i * 0.063, 0.45, "#f6a37b", 0.74);
       dot(c, x, -3, 0.55, "#ffffec");
-    } else for (const s of [-1, 1]) dot(c, x, s * 2.15, 0.33, "#c16832");
+    } else for (const s of [-1, 1]) dot(c, 196.65, s * 2.23, 0.33, "#c16832");
   }
   if (level < 4) {
     const x = crossings[level - 1];
@@ -271,26 +271,166 @@ function quay(c, day, hour, story) {
   box(c, x - 1.93, z - 0.93, 1.92, 1.86, "#347771");
   dot(c, x + 1.1, z, 0.42, "#503220");
 }
+function memory(c, m, day) {
+  const { x, z, kind, color, day: made } = m;
+  const dye = ["#e04332", "#2285b3", "#ffb524", "#9250a3"][color];
+  dot(c, x, z + 0.2, 0.62, "#2243333b", 0.35);
+  if (kind === "追雪球") {
+    dot(c, x, z, 0.5, "#f5fbff");
+    dot(c, x, z - 0.27, 0.42, dye);
+    dot(c, x, z - 0.45, 0.34, "white");
+    for (const s of [-1, 1]) dot(c, x + s * 0.14, z - 0.48, 0.05, "#442a31");
+    box(c, x - 0.035, z - 0.41, day === made ? 0.29 : 0.14, 0.09, "#ed7026");
+  } else if (kind === "合种花") {
+    dot(c, x, z, 0.67, "#855025", 0.39);
+    for (const s of [-1, 0, 1]) {
+      dot(c, x + s * 0.37, z, 0.23, "#83cd4a", 0.11);
+      if (day > made) item(c, "野花", x + s * 0.43, z - 0.13);
+    }
+    dot(c, x, z + 0.3, 0.14, dye);
+  } else {
+    box(c, x - 0.058, z - 1, 0.116, 1.32, "#854124");
+    box(c, x - 0.08, z - 1, 0.75, 0.108, "#854124");
+    box(c, x + 0.41, z - 0.96, 0.047, 0.69, "#ffedc0");
+    box(c, x + 0.32, z - 0.45, 0.22, 0.58, dye);
+    dot(c, x + 0.43, z - 0.61, 0.237, "#ffb525");
+  }
+}
+// In plan view the whole room fits on screen until the player zooms in.
+function cabin(c, yaw, host, picture) {
+  const [, dye, , , trim] = profiles[host];
+  const cloth = color(dye),
+    thread = color(trim);
+  c.save();
+  c.translate(600, 0);
+  box(c, -5.31, -4.61, 10.62, 9.64, "#0d2029a1", 0.27);
+  box(c, -5.28, -4.8, 10.56, 9.6, "#683725", 0.24);
+  box(c, -5.15, -4.67, 10.3, 9.34, "#ffda8c", 0.18);
+  box(c, -5.07, -4.57, 10.14, 9.14, "#ab623d");
+  for (let i = 0; i < 14; i++) {
+    const z = -4.48 + i * 0.642;
+    box(c, -4.98, z, 9.96, 0.605, i % 2 ? "#e2a46c" : "#f0b678", 0);
+    for (let j = 0; j < 2; j++) {
+      const x = -4.4 + ((i * 7) % 9) * 0.466 + j * 4.8;
+      box(c, x, z, 0.034, 0.602, "#c4804e");
+      dot(c, x - 0.099, z + 0.11, 0.033, "#a56a40");
+    }
+  }
+  // Window, curtains and a coloured runner at the door.
+  box(c, -1.42, -4.52, 2.84, 1.28, "#854530");
+  for (const s of [-1, 1]) {
+    box(c, -0.57 + s * 0.62, -4.43, 1.14, 0.95, "#9ce0e3");
+    box(c, -1.61 * s - 0.188, -4.59, 0.376, 1.24, cloth);
+    box(c, -1.61 * s - 0.205, -3.97, 0.41, 0.136, thread);
+  }
+  box(c, -1.56, -3.38, 3.12, 0.17, "#ffdeb1");
+  box(c, -1.16, 3.47, 2.32, 1.06, cloth);
+  box(c, -1.06, 3.58, 2.12, 0.105, thread);
+  box(c, -1.16, 4.18, 2.32, 0.56, "#6f3b26");
+  box(c, -1.05, 4.21, 2.1, 0.36, "#ba7340");
+  dot(c, 0.71, 4.37, 0.094, "#ffdb71");
+  // Bed with pillow and folded quilt, and the chest under the bookshelf.
+  box(c, -4.42, -4.23, 2.71, 2.85, "#783923", 0.15);
+  box(c, -4.3, -4.11, 2.47, 2.52, "#e3c896", 0.14);
+  box(c, -3.99, -4.03, 1.85, 0.74, "#fff7da", 0.22);
+  box(c, -4.3, -3.18, 2.47, 1.54, cloth, 0.14);
+  box(c, -4.33, -3.17, 2.53, 0.307, thread);
+  box(c, -4.23, -2.01, 2.33, 0.069, "#fff5d7");
+  box(c, 1.71, -4.22, 2.72, 2.28, "#743c2a");
+  for (const s of [-1, 1]) {
+    box(c, 2.445 + s * 0.64, -2.56, 1.2, 0.502, "#b0653c");
+    dot(c, 3.04 + s * 0.64, -2.301, 0.092, "#ffd279");
+  }
+  box(c, 1.61, -4.08, 2.93, 1.493, "#d79454");
+  for (let i = 0; i < 6; i++)
+    box(
+      c,
+      1.86 + 0.407 * i,
+      -4.31,
+      0.36,
+      0.57,
+      i % 3 === 1 ? "#fff2b8" : i % 2 ? thread : cloth,
+      0.04,
+    );
+  dot(c, 3.08, -3.048, 0.597, "#fff0c9", 0.321);
+  item(
+    c,
+    ["面包", "星砂", "野花", "枫叶", "松果", "野花", "贝壳", "苹果", "星砂"][host],
+    3.08,
+    -3.089,
+  );
+  for (const [r, fill] of [
+    [2.03, cloth],
+    [1.87, thread],
+    [1.67, "#ffeac6"],
+    [1.51, cloth],
+  ])
+    dot(c, 0, 0, r, fill, r * 0.783);
+  for (let n = 0; n < 12; n++) {
+    const a = (n * tau) / 12;
+    dot(c, 1.27 * Math.cos(a), 0.96 * Math.sin(a), 0.104, thread);
+  }
+  if (picture) {
+    c.translate(3.13, 0.26);
+    c.rotate(-yaw);
+    box(c, -1.77, -1.27, 3.54, 2.54, "#713525");
+    box(c, -1.685, -1.193, 3.37, 2.386, "#feb453");
+    box(c, -1.612, -1.124, 3.224, 2.248, "#fff6df");
+    const ratio = Math.min(3.04 / picture.width, 2.02 / picture.height);
+    const w = picture.width * ratio,
+      h = picture.height * ratio;
+    c.drawImage(picture, -w / 2, -h / 2, w, h);
+  }
+  c.restore();
+}
+
 export function overhead(canvas) {
   const c = canvas.getContext("2d"),
     map = landscape();
-  return function draw(current, yaw, distance, hour, nodes = [], level = 1, day = 1, story) {
-    const { width: w, height: h } = canvas;
-    const scale = Math.min(w, h) / 3.8 / distance;
+  return function draw(
+    current,
+    yaw,
+    distance,
+    hour,
+    nodes = [],
+    level = 1,
+    day = 1,
+    story,
+    kept = [],
+    picture,
+    host,
+  ) {
+    const { width: w, height: h } = canvas,
+      inside = host != null;
+    const zoom = Math.min(1.9, Math.max(0.77, 6.85 / distance));
+    const scale = inside
+      ? Math.min(w / 11.79, h / 15.79) * zoom
+      : Math.min(w, h) / 3.8 / distance;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = "#518264";
+    if (inside) {
+      const bg = c.createRadialGradient(
+        w / 2,
+        h * 0.46,
+        0,
+        w / 2,
+        h * 0.46,
+        Math.hypot(w, h) * 0.57,
+      );
+      bg.addColorStop(0, "#98653d");
+      bg.addColorStop(0.56, "#24464c");
+      bg.addColorStop(1, "#12202e");
+      c.fillStyle = bg;
+    } else c.fillStyle = "#518264";
     c.fillRect(0, 0, w, h);
-    c.translate(w / 2, h / 2);
+    c.translate(w / 2, h * (inside ? 0.46 : 0.5));
     c.scale(scale, scale);
     c.rotate(yaw);
-    c.translate(-current.pos.x, -current.pos.z);
-    if (current.pos.x > 500) {
-      box(c, 595, -4.5, 10, 9, "#f0c197");
-      dot(c, 600, 0, 2, "#ff996e", 1.5);
-      box(c, 596, -4, 2, 2.5, "#68a7b5");
-      box(c, 602, -4, 2, 2.5, "#905230");
-      box(c, 599, 4, 2, 0.5, "#994f37");
+    if (inside) {
+      const follow = Math.min(1, Math.max(0, (zoom - 1) * 1.2));
+      c.translate(-600 - (current.pos.x - 600) * follow, -current.pos.z * follow);
+      cabin(c, yaw, host, picture);
     } else {
+      c.translate(-current.pos.x, -current.pos.z);
       if (current.pos.x < 225) {
         c.drawImage(map, -160, -160, 320, 320);
         box(c, 1.6, 8.5, 2.4, 1, "#e85947");
@@ -298,6 +438,7 @@ export function overhead(canvas) {
       }
       if (current.pos.x > 70) archipelago(c, level);
     }
+    for (const { record, g } of kept) if (g.visible) memory(c, record, day);
     for (const { g, item: kind } of nodes)
       if (g.visible) {
         const { x, z } = g.position;
@@ -317,7 +458,8 @@ export function overhead(canvas) {
       c.restore();
     }
     c.resetTransform();
-    c.fillStyle = "rgba(16,26,82," + Math.max(0, 0.56 * Math.cos((hour * tau) / 24)) + ")";
+    c.fillStyle =
+      "rgba(16,26,82," + Math.max(0, (inside ? 0.08 : 0.56) * Math.cos((hour * tau) / 24)) + ")";
     c.fillRect(0, 0, w, h);
   };
 }

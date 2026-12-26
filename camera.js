@@ -1,4 +1,4 @@
-import { houses, height } from "./world.js";
+import { houses, height, blocks } from "./world.js";
 
 // Distance at which the ray first touches a box. The near plane needs a small
 // margin even at a wide field of view, especially while turning at a corner.
@@ -62,6 +62,39 @@ const roomWalls = [
   [595.72, 598.29, -0.2, 1.13, -4.3, -1.6],
   [601.55, 604.41, -0.2, 1.5, -4.3, -2],
 ];
+
+// Check both faces against the same prospective camera position. A post can
+// cover a resident without crossing the ray through the middle of the pair.
+export function duetView(focus, dir, distance, inside, walls, action) {
+  const d = cameraDistance(focus, dir, distance, inside, walls);
+  const eye = focus.clone().addScaledVector(dir, d);
+  let score = d;
+  const props = inside
+    ? []
+    : blocks.filter(
+        ({ x, z, w }) =>
+          w <= 0.55 && Math.abs(x - focus.x) < d + 3 && Math.abs(z - focus.z) < d + 3,
+      );
+  for (const p of [action.a, action.b]) {
+    const face = p.pos.clone();
+    face.y += 1.45;
+    const ray = eye.clone().sub(face),
+      length = ray.length();
+    ray.normalize();
+    if (cameraDistance(face, ray, length, inside, walls) < length - 0.1) score -= 5;
+    for (const { x, z, w } of props) {
+      const side = w + 0.29,
+        y = height(x, z);
+      if (
+        clipBox(face, ray, length, [x - side, x + side, y, y + 4.2, z - side, z + side]) < length
+      ) {
+        score -= 3;
+        break;
+      }
+    }
+  }
+  return score;
+}
 
 export function cameraDistance(focus, dir, wanted, inside, boxes) {
   let d = wanted;

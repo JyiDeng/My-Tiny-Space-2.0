@@ -108,10 +108,35 @@ try {
   assert.equal((await social()).bonds["小葵/米娅"], 6);
   assert((await social()).log.includes("小葵寄来一幅画。"));
   assert.equal((await social()).log.filter((s) => s.includes("画了两只瓢虫")).length, 1);
+  // The user plays again three days later. The built-in issue is read first.
+  for (const next of ["2030-05-09", "2030-05-10", "2030-05-11"]) {
+    feed[next] = { ...issue(next), text: "米娅和小葵在苹果村寄了明信片。" };
+  }
+  const resumed = "2030-05-11";
+  await page.clock.setFixedTime(new Date(2030, 4, 11, 11));
+  await page.reload();
+  await loading();
+  await latest(resumed);
+  assert.equal((await social()).bonds["小葵/米娅"], 18);
+  assert.equal((await social()).log.filter((s) => s.includes("寄了明信片")).length, 3);
+  await page.click("#calendar");
+  await page.getByText("上一期", { exact: true }).click();
+  await page.waitForFunction(() => document.querySelector(".story img")?.naturalWidth === 1280);
+  assert.equal(await page.getAttribute(".story", "data-date"), "2030-05-10");
+  await page.click(".artwork");
+  await page.click("#hang");
+  await page.reload();
+  await loading();
+  await latest(resumed);
+  assert.equal((await social()).bonds["小葵/米娅"], 18);
+  assert.equal(
+    await page.evaluate(() => JSON.parse(localStorage["tiny-space.life.v1"]).frames[1]),
+    "2030-05-10",
+  );
   assert(loads >= 3);
   assert.deepEqual(events, []);
   console.log(
-    "Old save upgraded. New issue hidden at 07:59, displayed at 08:00, scored once across refresh and reload.",
+    "Old save upgraded. Morning issue appeared at 08:00, three late issues scored once and an earlier print survived reload.",
   );
 } finally {
   await browser.close();

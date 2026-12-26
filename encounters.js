@@ -1,4 +1,14 @@
-import { region } from "./world.js";
+import { region, accessible, hitsBlock } from "./world.js";
+
+export function withinReach(a, b, limit = 3.8) {
+  return (
+    a !== b &&
+    a.pos.distanceTo(b.pos) <= limit &&
+    accessible(a, b.pos.x) &&
+    accessible(b, a.pos.x) &&
+    !hitsBlock(a.pos.x, a.pos.z, b.pos.x, b.pos.z)
+  );
+}
 
 // Each beat assigns two actual poses and one line of dialogue. A diary entry
 // is committed only after the last beat has been played.
@@ -260,7 +270,7 @@ export function interactions({
     notifyAt = 5;
   const ready = (p) => !p.sceneAction && !p.away && !p.trip && !(p.fall > 0) && !(p.busy > 0);
   function begin(a, b, script, manual = false) {
-    if (!ready(a) || !ready(b) || a === b || a.pos.distanceTo(b.pos) > 3.9) return false;
+    if (!ready(a) || !ready(b) || !withinReach(a, b, 3.9)) return false;
     const location = place(a);
     const action = {
       a,

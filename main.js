@@ -1,8 +1,8 @@
 import { setCover } from "./journal.js";
 import cover from "./docs/post/2026-12-26.webp?inline";
 import { animateCoast } from "./coast.js";
-import { choices } from "./encounters.js";
-import { cameraBoxes, cameraDistance } from "./camera.js";
+import { choices, withinReach } from "./encounters.js";
+import { cameraBoxes, cameraDistance, duetView } from "./camera.js";
 import { enamel } from "./enamel.js";
 import { sites } from "./journey-data.js";
 import { adventure } from "./adventure.js";
@@ -204,8 +204,7 @@ if (!savedClock) saveClock();
 $("#toast").textContent = "";
 $("#release").onclick = () => (manual ? watch(current) : takeControl());
 function interact(follow) {
-  if ((follow && game.inside()) || !near || (!follow && near.pos.distanceTo(current.pos) > 3.8))
-    return;
+  if ((follow && game.inside()) || !near || (!follow && !withinReach(near, current))) return;
   if (follow) {
     for (const q of residents) if (q !== near && q.follow) reset(q);
     let on = !near.follow;
@@ -281,7 +280,7 @@ const game = adventure({
   note: (txt) => social.note(txt),
   panel,
   toast,
-  center: (p, friend) => {
+  center: (p, friend, kept, picture = false) => {
     const x = p?.pos.x || 0,
       z = p?.pos.z || 0;
     lastSubject = null;
@@ -296,7 +295,17 @@ const game = adventure({
             ? -1.56
             : 0;
     pitch = first ? 0 : x > 422 ? -0.16 : x > 348 && x < 373 ? 0.035 : 0.15;
-    if (p && !friend) p.root.rotation.y = yaw + Math.PI;
+    if (picture) {
+      const portrait = camera.aspect < 1.15;
+      const lookAtPrint = Math.atan2(x - 604.65, z - 0.73);
+      yaw = !renderer ? 0 : first || portrait ? lookAtPrint : lookAtPrint + 0.64;
+      pitch = first ? -0.19 : portrait ? 0.4 : -0.07;
+      p.root.rotation.y = first ? yaw + Math.PI : yaw + 0.35;
+    } else if (kept) {
+      yaw = first ? Math.atan2(x - kept.x, z - kept.z) : Math.abs(x - kept.x) < 0.8 ? 0.89 : 0;
+      pitch = first ? 0.23 : 0.27;
+      p.root.rotation.y = Math.atan2(kept.x - x, kept.z - z);
+    } else if (p && !friend) p.root.rotation.y = yaw + Math.PI;
   },
   manual: () => manual,
 });
@@ -316,10 +325,12 @@ const social = install({
   level: game.level,
   inside: game.inside,
   meet: game.findFriend,
+  memories: game.memories,
+  frameArt: game.frameArt,
 });
 $("#play").onclick = () => {
   const q = near;
-  if (!q || q.sceneAction || q.pos.distanceTo(current.pos) > 3.8) return;
+  if (!q || q.sceneAction || !withinReach(q, current)) return;
   panel(
     "和" + q.name + "一起玩",
     "<p>选一件想做的事。两个人一起做完，日记里就会记下这次相遇。</p><div class='activities'></div>",
@@ -518,6 +529,9 @@ $("#photo").onclick = () => {
         game.level(),
         townDay(timing, Date.now()),
         game.story,
+        game.memories.all,
+        game.picture(),
+        game.host(),
       );
     const image = canvas.toDataURL("image/png");
     if (image === "data:,") throw new Error("Empty canvas");
@@ -551,7 +565,10 @@ window.onkeydown = (e) => {
   keys.add(e.code);
   if (/^Key[WASD]$/.test(e.code) || e.code.startsWith("Arrow")) startWalking();
   if (e.code === "KeyV" && renderer) $("#view").click();
-  if (/^[1-9]$/.test(e.key) && !residents[+e.key - 1].btn.hidden) watch(residents[+e.key - 1]);
+  if (/^[1-9]$/.test(e.key)) {
+    const resident = residents[+e.key - 1];
+    if (resident && game.canWatch(resident)) watch(resident);
+  }
   if (e.code === "Space" && !game.inside()) $("#release").click();
   if (e.code === "KeyP") $("#photo").click();
   if (e.code === "KeyM") $("#map").click();
@@ -655,10 +672,7 @@ function updateUI() {
     residents
       .filter(
         (p) =>
-          p !== current &&
-          !p.away &&
-          !p.sceneAction &&
-          (p.follow || p.pos.distanceTo(current.pos) < 3.8),
+          p !== current && !p.away && !p.sceneAction && (p.follow || withinReach(p, current)),
       )
       .sort(
         (a, b) =>
@@ -672,7 +686,7 @@ function updateUI() {
   if (near) {
     $("#social span").textContent = near.name;
     $("#follow").textContent = near.follow ? "告别" : "同行";
-    $("#play").hidden = $("#hello").hidden = near.pos.distanceTo(current.pos) > 3.8;
+    $("#play").hidden = $("#hello").hidden = !withinReach(near, current);
   }
 }
 const down = (a, b) => Number(keys.has(a) || keys.has(b));
@@ -732,6 +746,9 @@ function frame(ms) {
       game.level(),
       townDay(timing, Date.now()),
       game.story,
+      game.memories.all,
+      game.picture(),
+      game.host(),
     );
     $("#loading").hidden = true;
     requestAnimationFrame(frame);
@@ -739,6 +756,7 @@ function frame(ms) {
   }
   let target = current.pos.clone();
   target.y += current.act === "躺着" || current.act === "摔倒" ? 0.65 : 1.4;
+  if (!first && game.inside() && camera.aspect < 1.15) target.y += 0.43;
   if (current.sceneAction && !first) {
     const action = current.sceneAction;
     const partner = action.a === current ? action.b : action.a;
@@ -758,10 +776,17 @@ function frame(ms) {
     if (action) {
       // Prefer a view across their line of sight, choosing the unobstructed side.
       const angle = Math.atan2(action.b.pos.x - action.a.pos.x, action.b.pos.z - action.a.pos.z);
-      const worth = (a) =>
-        cameraDistance(focus, ray(a), distance, game.inside(), walls) + cos(a - yaw) * 1.4;
-      const candidates = [angle + PI / 2, angle - PI / 2, angle + PI * 0.33, angle - PI * 0.33];
-      viewYaw = candidates.reduce((a, b) => (worth(a) > worth(b) ? a : b));
+      const candidates = [0.5, -0.5, 0.33, -0.33, 0.67, -0.67].map((f) => {
+        const a = angle + PI * f;
+        return {
+          a,
+          score:
+            duetView(focus, ray(a), distance * 0.87, game.inside(), walls, action) +
+            cos(a - yaw) * 1.4 -
+            Math.abs(cos(a - angle)) * 0.85,
+        };
+      });
+      viewYaw = candidates.sort((a, b) => b.score - a.score)[0].a;
     }
   }
   if (action && time > steerUntil) {
@@ -785,11 +810,18 @@ function frame(ms) {
   lastDistance = d;
   camera.position.copy(focus).addScaledVector(dir, d);
   camera.lookAt(focus.clone().sub(dir));
-  for (const p of residents) p.root.visible = !p.away && (p !== current || d > 0.68);
+  for (const p of residents) {
+    const nearHead =
+      (camera.position.x - p.pos.x) ** 2 +
+        (camera.position.y - p.pos.y - 1.45) ** 2 +
+        (camera.position.z - p.pos.z) ** 2 <
+      0.91;
+    p.root.visible = !p.away && !nearHead && (p !== current || d > 1.48);
+  }
   animateLake(time);
   animateCoast(time, hour, townDay(timing, Date.now()), game.level(), game.story);
   updateUI();
-  lighting(renderer, camera, focus, hour, time);
+  lighting(renderer, camera, focus, hour, time, game.inside());
   nightlights(clamp((sin(((hour - 6) * PI) / 12) + 0.18) * 2.4), focus);
   renderer.render(scene, camera);
   $("#loading").hidden = true;

@@ -25,7 +25,7 @@ try {
     assert.equal(await page.isVisible("#action"), manual);
   };
   const shot = async (name) => {
-    if (process.argv[2]) return;
+    if (process.argv[2] || process.env.SKIP_PREVIEW) return;
     await page.waitForTimeout(950);
     await page.screenshot({ path: "preview/" + name + ".jpg", quality: 91 });
   };
