@@ -12,7 +12,12 @@ export const scene = new T.Scene(),
 export const lake = (x, z) => hypot(x / 43, (z + 39) / 30);
 export const snow = (x, z) =>
   smooth((x - z * 0.42 - 48 + sin(z * 0.24) * 3) / 22);
+export const islands = [260, 360];
+export function region(x) {
+  return islands.findIndex((cx) => abs(x - cx) < 25) + 1;
+}
 export function height(x, z) {
+  if (x > 200) return 0;
   if (abs(x) < 1.7 && z >= -19 && z < -7) return 0.21;
   const west = smooth((32 - hypot(x + 115, z - 42)) / 12);
   const east = smooth((32 - hypot(x - 115, z + 42)) / 12);
@@ -82,6 +87,20 @@ export function block(x, z, w, d = w) {
     }
 }
 export function free(x, z) {
+  if (x > 200) {
+    if (x > 500)
+      return (
+        abs(x - 600) < 4.4 &&
+        abs(z) < 3.9 &&
+        !(z < -1.55 && abs(x - 600) > 1.25)
+      );
+    const center = islands[region(x) - 1];
+    return (
+      hypot(x - center, z) < 12.25 &&
+      !(abs(x - center) < 4.3 && abs(z + 9) < 3.55) &&
+      !(abs(x - center) > 3.82 && abs(x - center) < 10.4 && abs(z + 6) < 0.49)
+    );
+  }
   if (
     abs(x) > 154 ||
     abs(z) > 154 ||

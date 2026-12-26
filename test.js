@@ -28,7 +28,7 @@ for (let p of residents) {
   }
   reset(p);
 }
-console.log("All 48 routine transitions passed");
+console.log(residents.length * 8 + " routine transitions passed");
 const [leader, guest] = residents;
 leader.pos.set(0, 0.2, -15);
 guest.pos.set(-10, 0.2, 9);
@@ -90,3 +90,10 @@ assert.equal(townTime({ ...base, rate: 8 }, start + 60000), 7.5);
 assert.equal(townTime({ ...base, rate: 0 }, start + 86400000), 23.5);
 assert.equal(Math.floor(townTime({ ...base, real: true }, start) * 60), 479);
 console.log("Clock reload, midnight, fast, paused and local time passed");
+leader.pos.set(0, 0, 38);
+guest.pos.set(0, 0, 36.55);
+tick(leader, 0.05, time, 10, leader, { x: 0, z: -1, speed: 12 });
+assert(leader.fall > 0 && guest.fall > 0);
+assert(leader.pos.distanceTo(guest.pos) >= 1.23);
+assert.equal(restored.data.history["2026-12-13"].text, "测试");
+console.log("Sprint collision and journal retention passed");

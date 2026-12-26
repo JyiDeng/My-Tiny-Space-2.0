@@ -1,3 +1,5 @@
+import { keyFor } from "./account.js";
+import { calendar } from "./journal.js";
 const places = { 雪松村: [115, -42], 苹果村: [-115, 42], 湖畔街: [0, 9] };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const pair = (a, b) => [a, b].sort().join("/");
@@ -8,6 +10,8 @@ export function community(names, state = {}, now = Date.now()) {
     last: Math.floor(now / 1800000),
     ...state,
   };
+  data.history ??= {};
+  if (data.day && data.event) data.history[data.day] ??= data.event;
   const score = (a, b) => data.bonds[pair(a, b)] || 0;
   function record(a, b, delta, text, time) {
     const total = Math.max(-10, Math.min(50, score(a, b) + delta));
@@ -52,6 +56,12 @@ export function community(names, state = {}, now = Date.now()) {
     return text;
   }
   function advance(time, news = {}) {
+    const cutoff = new Date(time);
+    if (cutoff.getHours() < 8) cutoff.setDate(cutoff.getDate() - 1);
+    for (const [day, e] of Object.entries(news))
+      if (day <= cutoff.toLocaleDateString("sv-SE"))
+        data.history[day] ??= { ...e, ai: true };
+
     const end = Math.floor(time / 1800000);
     let count = 0;
     for (let i = Math.max(data.last + 1, end - 48 * 31); i <= end; i++) {
@@ -63,6 +73,12 @@ export function community(names, state = {}, now = Date.now()) {
           b = pick(names.filter((n) => n !== a)),
           place = pick(Object.keys(places));
         const good = Math.random() < 0.65;
+        const action = pick([
+          "一起种花，给小路两边都添了一排雏菊。",
+          "在桥边钓鱼，傍晚把小鱼放回水里。",
+          "一起画了张风景画。",
+          "一起烤了两盘面包。",
+        ]);
         const event = news[day] || {
           a,
           b,
@@ -70,16 +86,15 @@ export function community(names, state = {}, now = Date.now()) {
           delta: good ? 4 : -3,
           text:
             place +
-            "举办集市，" +
+            "里，" +
             a +
             "和" +
             b +
-            (good
-              ? "合开的小摊得了人气奖。"
-              : "都想当主持人，最后谁也没上台。"),
+            (good ? action : "为面包摊的位置吵了一架。"),
         };
         record(event.a, event.b, event.delta, event.text, t);
         data.event = { ...event, ai: !!news[day] };
+        data.history[day] = data.event;
         data.day = day;
         count++;
       }
@@ -104,9 +119,9 @@ export function community(names, state = {}, now = Date.now()) {
   if (state.last == null) data.last--;
   return { data, score, encounter, record, advance };
 }
-export function install(residents, panel, toast) {
-  const key = "tiny-space.social.v1",
-    names = residents.map((p) => p.name);
+export function install(residents, panel, toast, r) {
+  const key = keyFor("social"),
+    names = residents.slice(0, 6).map((p) => p.name);
   let state,
     failed = false;
   try {
@@ -161,6 +176,7 @@ export function install(residents, panel, toast) {
     };
     document.head.append(script);
   }
+  document.querySelector("#calendar").onclick = () => calendar(data, panel, r);
   refresh();
   setInterval(() => {
     const now = new Date();
@@ -172,7 +188,8 @@ export function install(residents, panel, toast) {
     if (!document.hidden) refresh();
   });
   document.querySelector("#diary").onclick = () => {
-    panel("晴湖镇日记", "");
+    panel("晴湖镇日记", '<button id="past">🌷 往日大事</button>');
+    document.querySelector("#past").onclick = () => calendar(data, panel, r);
     const add = (tag, text) => {
       const el = document.createElement(tag);
       el.textContent = text;

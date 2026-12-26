@@ -431,3 +431,153 @@ body.clean > *:not(#world, dialog) {
     right: 12px;
   }
 }
+#tools,
+#nearby {
+  position: fixed;
+  display: flex;
+  gap: 8px;
+  left: 24px;
+  top: 100px;
+}
+#tools button {
+  font-size: 21px;
+  padding: 0;
+  width: 46px;
+}
+#nearby {
+  top: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 225px;
+  white-space: nowrap;
+}
+#nearby button {
+  background: #fff1be;
+  height: 38px;
+}
+#trade {
+  color: var(--green);
+}
+dialog * {
+  touch-action: pan-y;
+}
+dialog:has(.atlas) {
+  width: min(94vw, 800px);
+}
+dialog:has(.days) {
+  width: min(95vw, 490px);
+  background: #fff9eb;
+}
+.months {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #985746;
+}
+.months button {
+  background: #ffdfbc;
+  font-size: 18px;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  text-align: center;
+  color: #957767;
+}
+.days button {
+  margin: 0;
+  background: #f6ecd8;
+  border-radius: 13px;
+  position: relative;
+  padding: 0;
+}
+.days .flower:after {
+  content: "✿";
+  position: absolute;
+  right: 2px;
+  bottom: -5px;
+  color: #ff875f;
+}
+.story {
+  background: white;
+  padding: 10px;
+  margin-top: 12px;
+  box-shadow: var(--shadow);
+  border-radius: 18px;
+  font-weight: 500;
+}
+.atlas {
+  position: relative;
+  background-size: cover;
+  border-radius: 20px;
+  aspect-ratio: 1.5;
+}
+.atlas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.atlas button {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0 8px;
+  margin: 0;
+  font-size: 13px;
+  background: #fff9e9ed;
+  box-shadow: 0 2px 4px #54361960;
+  height: 31px;
+  white-space: nowrap;
+}
+.route {
+  padding: 9px 0;
+  color: var(--green);
+}
+button:disabled {
+  opacity: 0.54;
+  cursor: default;
+}
+@media (max-width: 790px) {
+  #tools {
+    top: 72px;
+    left: 12px;
+  }
+  #tools button {
+    height: 38px;
+    width: 38px;
+    font-size: 17px;
+  }
+  #nearby {
+    bottom: 255px;
+    gap: 4px;
+  }
+  #nearby button {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #roster button {
+    width: min(11.3vw, 39px);
+    height: min(11.3vw, 39px);
+  }
+  dialog {
+    padding: 18px 13px;
+  }
+  .atlas button {
+    font-size: 10px;
+    padding: 0 4px;
+    height: 22px;
+  }
+  #toast {
+    white-space: normal;
+    max-width: 88vw;
+    width: max-content;
+  }
+}
+@media (max-height: 530px) {
+  #nearby {
+    bottom: 151px;
+  }
+  .atlas canvas {
+    width: 100%;
+  }
+}

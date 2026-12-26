@@ -63,7 +63,15 @@ function chalet(x, z, turn, n, cafe = false) {
     wall = pick([0xffe4ae, 0xfff0ce, 0xfac385, 0xffd4aa]);
   let side = abs(sin(turn)) > 0.5;
   block(x, z, side ? 3.36 : 4, side ? 4 : 3.36);
-  houses.push({ x, z, h: y + h + 2.8 });
+  houses.push({
+    x,
+    z,
+    turn,
+    cafe,
+    w: side ? 3 : 3.8,
+    d: side ? 3.8 : 3,
+    h: y + h + 2.8,
+  });
   B(p, wall, 0, h / 2 - 0.15, 0, w, h + 0.3, 6);
   B(p, 0x947a68, 0, 0.2, 0, w + 0.18, 0.62, 6.18);
   for (let i of [-1, 1]) {
@@ -127,8 +135,8 @@ function chalet(x, z, turn, n, cafe = false) {
     }
     if (j > 0) windowAt(p, 0, 1.67 + j * 2.96, 3.04, false);
   }
-  B(p, wood, 0, 1.2, 3, 1.68, 2.46, 0.24);
-  B(p, trim, 0, 1.16, 3.13, 1.39, 2.32, 0.12);
+  B(p, wood, 0, 1.2, 3, 1.92, 2.56, 0.24);
+  B(p, trim, 0, 1.16, 3.13, 1.65, 2.4, 0.12);
   B(p, glass, 0, 1.73, 3.21, 1, 0.86, 0.04);
   S(p, 0xffb64a, 0.51, 1, 3.24, 0.07, 0.07, 0.07);
   B(p, 0xb49b82, 0, 0.085, 3.38, 2.18, 0.24, 0.74);

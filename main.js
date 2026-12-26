@@ -1,9 +1,13 @@
+import { adventure } from "./adventure.js";
+import { keyFor } from "./account.js";
+
 import { townTime, loadClock } from "./town-clock.js";
 import { avatar, overhead } from "./overhead.js";
 import { install } from "./social.js";
 import { animateLake } from "./details.js";
 import * as T from "three";
 import {
+  Eye,
   createElement,
   Camera,
   Map as MapIcon,
@@ -14,21 +18,17 @@ import {
   Music,
   VolumeX,
   Footprints,
-  Gamepad2,
+  Sprout,
   PersonStanding,
 } from "lucide";
 import {
   scene,
   V,
-  C,
   houses,
-  paths,
-  blocks,
   height,
   abs,
   hypot,
   PI,
-  tau,
   sin,
   cos,
   min,
@@ -39,7 +39,7 @@ import {
 } from "./world.js";
 import { lighting } from "./sky.js";
 import { nightlights, town } from "./town.js";
-import { populate, residents, profiles } from "./people.js";
+import { pose, populate, residents } from "./people.js";
 import { tick, prepare, reset, schedule } from "./life.js";
 const $ = (s) => document.querySelector(s),
   camera = new T.PerspectiveCamera(51, 1, 0.045, 520);
@@ -77,8 +77,8 @@ icon("#action", PersonStanding);
 icon("#close", X);
 town();
 populate();
-prepare();
-const clockKey = "tiny-space.clock.v1";
+
+const clockKey = keyFor("clock");
 let savedClock;
 try {
   savedClock = localStorage.getItem(clockKey);
@@ -98,7 +98,7 @@ window.addEventListener("storage", (e) => {
   }
 });
 let current = residents[0],
-  manual = true,
+  manual = false,
   hour = townTime(timing, Date.now()),
   yaw = 0,
   pitch = 0.115,
@@ -143,38 +143,60 @@ for (let p of residents) {
     "#dec3fd",
     "#c1e9ae",
     "#ffc7d3",
+    "#b8f4ef",
+    "#ffc6af",
+    "#bdc6ff",
   ][p.id];
   b.title = p.name + " · " + p.job + " (" + (p.id + 1) + ")";
   b.innerHTML = '<img alt="' + p.name + '" src="' + portrait(p) + '">';
-  b.onclick = () => select(p);
+  b.onclick = () => watch(p);
   $("#roster").appendChild(b);
   p.btn = b;
 }
-portraits?.dispose();
-portraits?.forceContextLoss();
-function select(p, control = true) {
-  if (current !== p || !control)
-    for (let q of residents) if (q.follow) reset(q);
-  reset(current);
-  current = p;
-  reset(p);
+let first = false;
+icon("#view", Eye);
+$("#view").hidden = !renderer;
+$("#view").onclick = () => {
+  first = !first;
+  $("#view").classList.toggle("primary", first);
+  pitch = first ? 0 : 0.16;
+  toast(first ? "第一人称 · 拖动转头" : "第三人称");
+};
+function setManual(control) {
   manual = control;
-  residents.forEach((q) => q.btn.classList.toggle("selected", q === p));
-  icon(
-    "#release",
-    control ? Footprints : Gamepad2,
-    control ? "自由生活" : "接管",
-  );
-  $("#action").hidden = !control;
-  if (control) toast(p.name + " · " + p.job);
-  else toast(p.name + "会按日程去" + schedule(p, hour)[3]);
+  icon("#release", manual ? Sprout : Footprints, manual ? "自由生活" : "走路");
+  $("#action").hidden = !manual;
 }
-select(current);
+function watch(p) {
+  if (game.inside()) return;
+  clearMovement();
+  if (manual) {
+    reset(current);
+    for (const q of residents) if (q.follow) reset(q);
+  }
+  // Switching the camera must leave the resident's route and activity intact.
+  current = p;
+  near = null;
+  residents.forEach((q) => q.btn.classList.toggle("selected", q === p));
+  setManual(false);
+  toast(p.name + "会按自己的日程活动");
+}
+function takeControl() {
+  if (manual) return;
+  reset(current);
+  setManual(true);
+  toast("现在由你控制" + current.name);
+}
 if (!savedClock) saveClock();
 $("#toast").textContent = "";
-$("#release").onclick = () => select(current, !manual);
+$("#release").onclick = () => (manual ? watch(current) : takeControl());
 function interact(follow) {
-  if (!near || (!follow && near.pos.distanceTo(current.pos) > 3.8)) return;
+  if (
+    (follow && game.inside()) ||
+    !near ||
+    (!follow && near.pos.distanceTo(current.pos) > 3.8)
+  )
+    return;
   if (follow) {
     let on = !near.follow;
     reset(near);
@@ -201,6 +223,9 @@ function interact(follow) {
           "我想画下这座山。",
           "去雪岭走走吗？",
           "我在写晴湖镇的故事。",
+          "今天钓到了银色的小鱼！",
+          "来尝尝新熬的枫糖吧。",
+          "晚上一起看星星吧！",
         ][near.id] +
         "」",
     );
@@ -210,13 +235,41 @@ $("#hello").onclick = () => interact(false);
 $("#follow").onclick = () => interact(true);
 const dialog = $("dialog"),
   article = $("article"),
-  keys = new Set();
-function panel(title, html) {
+  keys = new Set(),
+  stick = $("#stick");
+let joy = { x: 0, y: 0 },
+  stickPointer = null;
+function resetStick() {
+  stickPointer = null;
+  joy = { x: 0, y: 0 };
+  $("#stick i").style.transform = "";
+}
+function clearMovement() {
   keys.clear();
+  if (stickPointer !== null && stick.hasPointerCapture(stickPointer))
+    stick.releasePointerCapture(stickPointer);
+  resetStick();
+}
+function panel(title, html) {
+  clearMovement();
+  dialog.scrollTop = 0;
   article.innerHTML = "<h2>" + title + "</h2>" + html;
   dialog.showModal();
 }
-const chat = install(residents, panel, toast);
+const game = adventure({
+  get: () => current,
+  takeControl,
+  panel,
+  toast,
+  center: () => {
+    yaw = 0;
+    pitch = 0.15;
+  },
+  manual: () => manual,
+});
+prepare();
+watch(game.start);
+const chat = install(residents, panel, toast, portraits);
 $("#close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close();
@@ -227,7 +280,10 @@ $("#help").onclick = () =>
     (renderer
       ? ""
       : "浏览器未能启动 WebGL 2，游戏已切换到俯视模式。要恢复 3D，请在 Chrome 设置的系统页面开启图形加速，重新启动浏览器。<p></p>") +
-      "用 WASD、方向键或摇杆移动。按住 Shift 可以疾跑，触屏把摇杆推到边缘即可疾跑。拖动画面转向，用滚轮或双指缩放。<p>点头像或按 1 到 6 切换居民。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>点自由生活或按空格，居民会自己走去当天的下一个地点。移动时会重新接管角色。<p>点左上角调整时间。点相机或按 P 下载照片。按 M 打开地图，按 H 隐藏或恢复界面。</p>",
+      "点头像或按数字键 1 到 9，镜头会跟着你选的居民。居民会继续按自己的日程活动。" +
+      "<p>想自己带他走时，点右下角的「走路」，也可以直接按 WASD、方向键或推摇杆。点「自由生活」让他自己走。空格键可以在两种模式之间切换。</p>" +
+      "<p>按住 Shift 移动或把摇杆推到边缘可以疾跑。拖动画面转向，用滚轮或双指缩放。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>" +
+      "<p>点左上角调整时间。点相机或按 P 下载照片。按 M 打开地图，按 V 切换视角。点背包查看任务和账号，点日历看往日大事。地图里点地名可前往，找家门可以拜访朋友。按 H 隐藏或恢复界面。</p>",
   );
 $("#action").onclick = () => {
   panel(current.name + " · " + current.job, "<div>这会儿想做什么？</div>");
@@ -296,87 +352,6 @@ function showClock() {
   }
 }
 $("#clock").onclick = showClock;
-$("#map").onclick = () => {
-  panel(
-    "晴湖镇地图",
-    '<canvas width="760" height="760"></canvas><div>箭头表示视野方向，圆点表示其他居民。</div>',
-  );
-  for (const [place, x, z] of [
-    ["湖畔街", 0, 9],
-    ["苹果村", -115, 42],
-    ["雪松村", 115, -42],
-  ]) {
-    const button = document.createElement("button");
-    button.textContent = "去" + place;
-    button.onclick = () => {
-      select(current);
-      current.pos.set(x, height(x, z) + 0.06, z);
-      focus.copy(current.pos);
-      focus.y += 1.57;
-      dialog.close();
-      toast("到达" + place);
-    };
-    article.append(button);
-  }
-  let c = $("article canvas").getContext("2d");
-  c.scale(760 / 310, 760 / 310);
-  c.translate(155, 155);
-  c.fillStyle = "#afd27c";
-  c.fillRect(-155, -155, 310, 310);
-  c.fillStyle = "#e6f7ff";
-  c.beginPath();
-  c.moveTo(-10, -155);
-  c.lineTo(155, -155);
-  c.lineTo(155, 155);
-  c.fill();
-  for (let [a, b, x, z] of paths) {
-    c.strokeStyle = "#ffe6ae";
-    c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(a, b);
-    c.lineTo(x, z);
-    c.stroke();
-  }
-  c.fillStyle = "#58bece";
-  c.beginPath();
-  c.ellipse(0, -39, 43, 30, 0, 0, tau);
-  c.fill();
-  c.fillStyle = "#aa6943";
-  c.fillRect(-1.6, -19, 3.2, 12);
-  for (let h of houses) c.fillRect(h.x - 3.5, h.z - 3.5, 7, 7);
-  c.font = "bold 9px sans-serif";
-  c.textAlign = "center";
-  c.fillStyle = "#20444a";
-  for (let [s, x, z] of [
-    ["苹果村", -115, 26],
-    ["雪松村", 115, -58],
-    ["晴湖", 0, -40],
-    ["雪岭", 66, -32],
-    ["松林", -65, -26],
-    ["南草甸", 0, 71],
-    ["湖畔街", 0, 14],
-    ["花园街", 22, 39],
-  ])
-    c.fillText(s, x, z);
-  for (let p of residents) {
-    c.fillStyle = "#" + new C(profiles[p.id][1]).getHexString();
-    c.strokeStyle = "white";
-    c.lineWidth = 0.8;
-    c.beginPath();
-    c.arc(p.pos.x, p.pos.z, 2.35, 0, tau);
-    c.fill();
-    c.stroke();
-  }
-  c.translate(current.pos.x, current.pos.z);
-  c.rotate(yaw * -1);
-  c.fillStyle = "#173841";
-  c.beginPath();
-  c.moveTo(0, -7);
-  c.lineTo(-3, 2);
-  c.lineTo(3, 2);
-  c.fill();
-  c.stroke();
-};
 let audio, music;
 $("#sound").onclick = () => {
   if (music) {
@@ -409,9 +384,7 @@ $("#sound").onclick = () => {
   note();
   music = setInterval(note, 392);
 };
-let touches = new Map(),
-  joy = { x: 0, y: 0 },
-  stick = $("#stick");
+const touches = new Map();
 function span() {
   let [a, b] = touches.values();
   return hypot(a.x - b.x, a.y - b.y);
@@ -430,35 +403,38 @@ canvas.onpointermove = (e) => {
   if (old) distance = clamp((distance * old) / max(1, span()), 2.8, 13);
   else {
     yaw -= (x - last.x) * 0.005;
-    pitch = clamp(pitch + (y - last.y) * 0.005, -0.08, 1.23);
+    pitch = clamp(pitch + (y - last.y) * 0.005, first ? -1.4 : -0.85, 1.43);
   }
 };
 canvas.onlostpointercapture = (e) => touches.delete(e.pointerId);
 canvas.onwheel = (e) =>
   (distance = clamp(distance + e.deltaY * 0.006, 2.8, 13));
 stick.onpointerdown = (e) => {
+  if (stickPointer !== null) return;
+  stickPointer = e.pointerId;
   stick.setPointerCapture(e.pointerId);
   stick.onpointermove(e);
 };
 stick.onpointermove = (e) => {
-  if (!stick.hasPointerCapture(e.pointerId)) return;
+  if (stickPointer !== e.pointerId) return;
   let r = stick.getBoundingClientRect(),
     x = e.clientX - r.left - r.width / 2,
     y = e.clientY - r.top - r.height / 2,
-    d = max(30, hypot(x, y));
-  joy = { x: x / d, y: y / d };
+    offset = hypot(x, y),
+    d = max(30, offset);
+  joy = offset < 5 ? { x: 0, y: 0 } : { x: x / d, y: y / d };
+  if (joy.x || joy.y) takeControl();
   $("#stick i").style.transform =
     "translate(" + joy.x * 30 + "px," + joy.y * 30 + "px)";
 };
-stick.onlostpointercapture = () => {
-  joy = { x: 0, y: 0 };
-  $("#stick i").style.transform = "";
+stick.onlostpointercapture = (e) => {
+  if (stickPointer === e.pointerId) resetStick();
 };
 $("#photo").onclick = () => {
   try {
     // Redraw immediately because WebGL discards the buffer after presentation.
     if (renderer) renderer.render(scene, camera);
-    else draw(current, yaw, distance, hour);
+    else draw(current, yaw, distance, hour, game.nodes);
     const image = canvas.toDataURL("image/png");
     if (image === "data:,") throw new Error("Empty canvas");
     const link = document.createElement("a");
@@ -478,26 +454,29 @@ $("#photo").onclick = () => {
     document.body.append(link);
     link.click();
     link.remove();
+    game.photo();
     toast("已拍照，请在浏览器下载记录中查看");
   } catch {
     toast("照片生成失败，请刷新后重试");
   }
 };
 window.onkeydown = (e) => {
-  if (dialog.open) return;
-  keys.add(e.code);
+  if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space") e.preventDefault();
   if (e.repeat) return;
-  if (/^[1-6]$/.test(e.key)) select(residents[+e.key - 1]);
+  keys.add(e.code);
+  if (/^Key[WASD]$/.test(e.code) || e.code.startsWith("Arrow")) takeControl();
+  if (e.code === "KeyV" && renderer) $("#view").click();
+  if (/^[1-9]$/.test(e.key) && !residents[+e.key - 1].btn.hidden)
+    watch(residents[+e.key - 1]);
   if (e.code === "Space") $("#release").click();
-  if (e.code === "KeyP" && !e.ctrlKey && !e.metaKey && !e.altKey)
-    $("#photo").click();
+  if (e.code === "KeyP") $("#photo").click();
   if (e.code === "KeyM") $("#map").click();
   if (e.code === "KeyH") document.body.classList.toggle("clean");
   if (e.code === "KeyE") interact(false);
 };
 window.onkeyup = (e) => keys.delete(e.code);
-window.onblur = () => keys.clear();
+window.onblur = clearMovement;
 window.onresize = () => {
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 0.85 ? 66 : 56;
@@ -569,6 +548,8 @@ function updateUI() {
           Number(b.follow) - Number(a.follow) ||
           a.pos.distanceTo(current.pos) - b.pos.distanceTo(current.pos),
       )[0];
+  if (!dialog.open) game.frame(time, near);
+  $("#follow").hidden = game.inside();
   $("#social").hidden = !near;
   if (near) {
     $("#social span").textContent = near.name;
@@ -593,7 +574,6 @@ function frame(ms) {
   if (!dialog.open) {
     let a = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft") + joy.x,
       b = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp") + joy.y;
-    if ((a || b) && !manual) select(current);
     let input = {
       x: a * cos(yaw) + b * sin(yaw),
       z: b * cos(yaw) - a * sin(yaw),
@@ -602,11 +582,24 @@ function frame(ms) {
           ? 12
           : 5.2,
     };
-    for (let p of residents)
+    for (let p of residents) {
+      if (p.away) continue;
+      if (p.busy > 0) {
+        p.busy -= dt;
+        if (p.busy <= 0 && p.act === "拾取") p.act = "散步";
+      }
+      if (game.inside() && p !== current) {
+        pose(p, dt, time, 0);
+        continue;
+      }
       tick(p, dt, time, hour, manual ? current : null, input);
+    }
     for (let a of residents)
       for (let b of residents) {
         if (
+          game.inside() ||
+          a.away ||
+          b.away ||
           a.id >= b.id ||
           a.follow ||
           b.follow ||
@@ -632,41 +625,43 @@ function frame(ms) {
   }
   if (!renderer) {
     updateUI();
-    draw(current, yaw, distance, hour);
+    draw(current, yaw, distance, hour, game.nodes);
     $("#loading").hidden = true;
     requestAnimationFrame(frame);
     return;
   }
   let target = current.pos.clone();
-  target.y += 1.57;
-  focus.lerp(target, 1 - Math.exp(-dt * 9));
-  let dir = new V(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)),
-    d = distance;
-  for (let i = 0.6; i < distance; i += 0.22) {
-    let x = focus.x + dir.x * i,
-      z = focus.z + dir.z * i,
-      y = focus.y + dir.y * i;
+  target.y += current.act === "躺着" || current.act === "摔倒" ? 0.65 : 1.4;
+  focus.copy(target);
+  const dir = new V(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
+  let d = first ? 0 : distance;
+  for (let i = 0.06; i < d; i += 0.09) {
+    const { x, y, z } = focus.clone().addScaledVector(dir, i);
     if (
-      height(x, z) > y - 0.26 ||
-      houses.some((h) => abs(x - h.x) < 4.45 && abs(z - h.z) < 4.45 && y < h.h)
+      height(x, z) > y - 0.14 ||
+      (game.inside() && (abs(x - 600) > 4.72 || abs(z) > 4.22 || y > 4.45)) ||
+      houses.some((h) => {
+        const dx = x - h.x,
+          dz = z - h.z;
+        const front = dx * sin(h.turn) + dz * cos(h.turn);
+        return (
+          y < h.h + 0.2 &&
+          ((abs(dx) < h.w + 0.24 && abs(dz) < h.d + 0.24) ||
+            (abs(dx) < h.w + 0.93 && abs(dz) < h.d + 0.93 && y > h.h - 3.2) ||
+            (front > 3 &&
+              front < (h.cafe && y > 2.26 ? 4.82 : 3.7) &&
+              abs(dx * cos(h.turn) - dz * sin(h.turn)) < 4))
+        );
+      })
     ) {
-      d = max(0.65, i - 0.32);
+      d = max(0, i - 0.11);
       break;
     }
   }
   camera.position.copy(focus).addScaledVector(dir, d);
-  // Look down over the player when backing up against a facade.
-  if (d < 2.85) camera.position.y += (2.85 - d) * 1.48;
-  camera.lookAt(focus);
-  for (let p of residents) {
-    let rel = p.pos.clone().sub(current.pos),
-      along = dir.dot(rel);
-    p.root.visible =
-      p === current ||
-      along < 0.55 ||
-      along > d + 1 ||
-      rel.addScaledVector(dir, -along).length() > 1.19;
-  }
+  camera.lookAt(focus.clone().sub(dir));
+  for (const p of residents)
+    p.root.visible = !p.away && (p !== current || d > 0.68);
   animateLake(time);
   updateUI();
   lighting(renderer, camera, focus, hour, time);

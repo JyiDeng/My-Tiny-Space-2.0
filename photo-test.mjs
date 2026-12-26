@@ -26,6 +26,7 @@ try {
         ),
       );
       await page.click("#map");
+      await page.getByText("苹果村", { exact: true }).click();
       await page.getByText("去苹果村").click();
       await page.waitForFunction(
         () => document.querySelector("#place").textContent === "苹果村",

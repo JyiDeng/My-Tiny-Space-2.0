@@ -17,19 +17,50 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   page.setDefaultTimeout(18000);
-  await page.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
+  await page.goto(
+    process.argv[2] || pathToFileURL(process.cwd() + "/dist/index.html").href,
+  );
   await page.waitForSelector("#loading[hidden]", { state: "attached" });
+  const checkControl = async (manual) => {
+    assert.equal(
+      await page.textContent("#release"),
+      manual ? "自由生活" : "走路",
+    );
+    assert.equal(await page.isVisible("#action"), manual);
+  };
   const shot = async (name) => {
+    if (process.argv[2]) return;
     await page.waitForTimeout(950);
     await page.screenshot({ path: "preview/" + name + ".jpg", quality: 91 });
   };
+  await checkControl(false);
   await shot("day");
   await page.click("#clock");
   await page.locator("input").fill("1350");
   await page.click("#close");
   await page.mouse.move(300, 500);
   await shot("night");
+  await page.click("#release");
+  await checkControl(true);
+  await page.keyboard.down("ArrowUp");
+  await page.locator("#roster button").nth(4).click();
+  // A held key repeats after switching residents, without a fresh walk command.
+  await page.keyboard.down("ArrowUp");
+  await page.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("前往雪岭"),
+  );
+  await checkControl(false);
+  await page.keyboard.up("ArrowUp");
+  await page.keyboard.press("d");
+  await checkControl(true);
   await page.keyboard.press("6");
+  await page.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("米娅"),
+  );
+  await checkControl(false);
+  await page.click("#map");
+  await page.locator("article").getByText("湖心栈桥", { exact: true }).click();
+  await page.locator("article").getByText("去湖心栈桥").click();
   await page.waitForFunction(
     () => document.querySelector("#place").textContent === "湖心栈桥",
   );
@@ -42,12 +73,13 @@ try {
   await page.waitForTimeout(900);
   await page.keyboard.up("s");
   await page.click("#clock");
-  await page.locator("input").fill("740");
+  await page.locator("input").fill("1050");
   await page.click("#close");
   await page.keyboard.press("Space");
   await page.waitForFunction(() =>
-    document.querySelector("#status").textContent.includes("前往面包店"),
+    document.querySelector("#status").textContent.includes("前往南草甸"),
   );
+  await checkControl(false);
   await page.keyboard.press("5");
   await page.click("#map");
   assert(await page.locator("article canvas").isVisible());
@@ -62,6 +94,7 @@ try {
   });
   await page.reload();
   await page.waitForSelector("#loading[hidden]", { state: "attached" });
+  await checkControl(false);
   await shot("mobile");
   let button = await page.locator("#release").boundingBox();
   await session.send("Input.dispatchTouchEvent", {
@@ -72,22 +105,36 @@ try {
     type: "touchEnd",
     touchPoints: [],
   });
-  await page.waitForFunction(
-    () => document.querySelector("#release").textContent === "接管",
-  );
+  await page.waitForSelector("#action");
+  await checkControl(true);
+  await page.locator("#roster button").nth(1).click();
+  await checkControl(false);
   let r = await page.locator("#stick").boundingBox();
   assert(r);
   await session.send("Input.dispatchTouchEvent", {
     type: "touchStart",
+    touchPoints: [{ x: r.x + r.width / 2, y: r.y + r.height / 2 }],
+  });
+  await checkControl(false);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
     touchPoints: [{ x: r.x + 40, y: r.y + 10 }],
   });
   await page.waitForFunction(
     () => document.querySelector("#release").textContent === "自由生活",
   );
+  await page.keyboard.press("3");
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: r.x + 50, y: r.y + 15 }],
+  });
+  await checkControl(false);
   await session.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
   });
+  await page.keyboard.press("Space");
+  await checkControl(true);
   assert.deepEqual(errors, []);
   console.log("Desktop and touch smoke checks passed");
 } finally {

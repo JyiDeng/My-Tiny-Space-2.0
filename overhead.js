@@ -129,7 +129,7 @@ function landscape() {
 export function overhead(canvas) {
   const c = canvas.getContext("2d"),
     map = landscape();
-  return function draw(current, yaw, distance, hour) {
+  return function draw(current, yaw, distance, hour, nodes = []) {
     const { width: w, height: h } = canvas;
     const scale = Math.min(w, h) / 3.8 / distance;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -139,13 +139,34 @@ export function overhead(canvas) {
     c.scale(scale, scale);
     c.rotate(yaw);
     c.translate(-current.pos.x, -current.pos.z);
-    c.drawImage(map, -160, -160, 320, 320);
+    if (current.pos.x > 500) {
+      box(c, 595, -4.5, 10, 9, "#f0c197");
+      dot(c, 600, 0, 2, "#ff996e", 1.5);
+      box(c, 596, -4, 2, 2.5, "#68a7b5");
+      box(c, 602, -4, 2, 2.5, "#905230");
+      box(c, 599, 4, 2, 0.5, "#994f37");
+    } else if (current.pos.x > 200) {
+      const x = current.pos.x < 310 ? 260 : 360;
+      box(c, x - 80, -80, 160, 160, "#63cfdf");
+      dot(c, x, 0, 17, x === 260 ? "#f3bd6b" : "#9baded");
+      box(c, x - 4, -12, 8, 6, "#be684b");
+      box(c, x - 1, -6, 2, 0.4, "#7b4631");
+    } else {
+      c.drawImage(map, -160, -160, 320, 320);
+      box(c, 1.6, 8.5, 2.4, 1, "#e85947");
+    }
+    for (const { g } of nodes)
+      if (g.visible) {
+        dot(c, g.position.x, g.position.z, 0.35, "#fffccd");
+        dot(c, g.position.x, g.position.z, 0.22, "#bd6829");
+      }
     for (const p of [...residents.filter((q) => q !== current), current]) {
+      if (p.away) continue;
       c.save();
       c.translate(p.pos.x, p.pos.z);
       c.rotate(-yaw);
       if (p === current) dot(c, 0, 0.75, 1, "#fff8b5", 0.38);
-      if (p.act === "躺着") c.rotate(Math.PI / 2);
+      if (p.act === "躺着" || p.act === "摔倒") c.rotate(Math.PI / 2);
       doll(c, p);
       c.restore();
     }

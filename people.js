@@ -1,3 +1,4 @@
+import { prop } from "./scenery.js";
 import * as T from "three";
 import {
   scene,
@@ -27,6 +28,9 @@ export const profiles = [
   ["洛洛", 0x8662cb, 0x433040, 0xc47e57, 0xffd683, "画家"],
   ["松子", 0x539752, 0x392220, 0xffb679, 0xff8046, "护林员"],
   ["米娅", 0xe75a83, 0xd58941, 0xffd4ad, 0x61c8ba, "作家"],
+  ["小渔", 0x3395a7, 0x253550, 0xffc28a, 0xffc244, "钓鱼爱好者"],
+  ["栗栗", 0xbd5035, 0x663129, 0xffcd99, 0xffda68, "果园主人"],
+  ["星野", 0x7180df, 0xdfecff, 0xedab79, 0x73e6de, "观星人"],
 ];
 const ink = 0x301f26,
   milk = 0xfff4db,
@@ -50,10 +54,11 @@ function combine(g) {
   o.receiveShadow = true;
   g.add(o);
 }
-function doll(id, x, z) {
+export function doll(id, x, z) {
   let [name, color, hair, skin, accent, job] = profiles[id],
     root = group(scene, x, height(x, z) + 0.055, z),
-    body = group(root),
+    tilt = group(root),
+    body = group(tilt),
     head = group(body, 0, 1.35, 0),
     eyes = group(head, 0, -0.045, 0),
     arms = [],
@@ -99,7 +104,7 @@ function doll(id, x, z) {
       0,
       s * 0.22,
     );
-    if (id % 2 === 0 || id === 5) {
+    if ([0, 5].includes(id)) {
       S(
         head,
         hair,
@@ -158,36 +163,87 @@ function doll(id, x, z) {
       0,
       -0.34 + i * 0.13,
     );
-  S(head, color, 0, 0.339, -0.048, 0.521, 0.336, 0.497);
-  S(
-    head,
-    id === 2 ? accent : color,
-    0,
-    0.259,
-    0,
-    id === 2 ? 0.615 : 0.535,
-    0.105,
-    id === 2 ? 0.61 : 0.519,
-  );
-  for (let i = 0; i < 44; i++) {
-    let a = (tau * i) / 44;
+  if ([0, 1, 2, 4].includes(id)) {
+    S(head, color, 0, 0.339, -0.048, 0.521, 0.336, 0.497);
     S(
       head,
-      color,
-      0.513 * sin(a),
-      0.26,
-      0.499 * cos(a),
-      0.039,
-      0.081,
-      0.031,
+      id === 2 ? accent : color,
       0,
-      a,
-      0.12,
+      0.259,
+      0,
+      id === 2 ? 0.615 : 0.535,
+      0.105,
+      id === 2 ? 0.61 : 0.519,
     );
+    for (let i = 0; i < 44; i++) {
+      let a = (tau * i) / 44;
+      S(
+        head,
+        color,
+        0.513 * sin(a),
+        0.26,
+        0.499 * cos(a),
+        0.039,
+        0.081,
+        0.031,
+        0,
+        a,
+        0.12,
+      );
+    }
+    S(head, milk, 0, 0.677, -0.077, 0.121, 0.117, 0.121);
+    B(head, milk, 0.177, 0.291, 0.475, 0.135, 0.131, 0.028, 0, 0.34, -0.06);
+    S(head, accent, 0.177, 0.296, 0.496, 0.044, 0.04, 0.02);
   }
-  S(head, milk, 0, 0.677, -0.077, 0.121, 0.117, 0.121);
-  B(head, milk, 0.177, 0.291, 0.475, 0.135, 0.131, 0.028, 0, 0.34, -0.06);
-  S(head, accent, 0.177, 0.296, 0.496, 0.044, 0.04, 0.02);
+  if (id === 2 || id === 7)
+    for (let s of [-1, 1]) {
+      S(head, hair, s * 0.39, 0.31, -0.13, 0.205, 0.21, 0.2);
+      for (let i = 0; i < 5; i++)
+        S(
+          head,
+          i === 4 ? accent : hair,
+          s * (0.43 + 0.017 * i),
+          -0.09 - i * 0.112,
+          -0.08,
+          0.108,
+          0.106,
+          0.12,
+        );
+    }
+  if (id === 3 || id === 8)
+    for (let i = 0; i < 15; i++)
+      S(
+        head,
+        hair,
+        0.398 * sin(i * 0.85),
+        0.29 + 0.09 * cos(i * 2),
+        0.32 * cos(i * 0.85),
+        0.166,
+        0.17,
+        0.155,
+      );
+  if (id === 5) {
+    S(head, hair, 0, 0.42, -0.26, 0.245, 0.24, 0.23);
+    S(head, accent, 0.21, 0.44, 0.25, 0.17, 0.07, 0.069, 0, 0, -0.6);
+  }
+  if (id === 6) {
+    for (let i = -3; i <= 3; i++)
+      S(
+        head,
+        hair,
+        i * 0.11,
+        0.32 + 0.06 * cos(i),
+        0.23,
+        0.13,
+        0.24,
+        0.16,
+        0,
+        0,
+        -0.46,
+      );
+    B(head, accent, 0, 0.19, 0.38, 0.84, 0.075, 0.09);
+    S(head, milk, 0.36, 0.23, 0.426, 0.09, 0.05, 0.03);
+  }
   if (id === 1 || id === 3) {
     for (let s of [-1, 1]) {
       let ring = new T.Mesh(
@@ -250,6 +306,7 @@ function doll(id, x, z) {
     job,
     id,
     root,
+    tilt,
     body,
     head,
     eyes,
@@ -273,17 +330,38 @@ export function populate() {
     [8, 9],
     [-10, 9],
     [30, 17],
-    [1.13, -15],
+    [1.13, -14.55],
+    [-1.1, -17.7],
+    [262, 0],
+    [362, 0],
   ].forEach(([x, z], i) => residents.push(doll(i, x, z)));
 }
+const gestures = {
+  钓鱼: ["钓鱼", 0.88, 0.04, 1.5, 2, 0.31],
+  采松果: ["松果", 0.69, 0.54, 1.2, 4, 0.3],
+  滚雪球: ["雪球", 0.59, 0.72, 1.43, 5, 1.4],
+  摘苹果: ["苹果", 1.55, -0.17, 2.67, 3, 0.16],
+  堆雪人: ["雪人", 0.56, 0.38, 1.14, 2, 0.08],
+  种花: ["种花", 0.5, 0.68, 1.24, 3, 0.18],
+  画画: ["画画", 0.95, 0.17, 1.73, 6, 0.2],
+  烤面包: ["面包", 0.83, 0.1, 1.5, 4, 0.12],
+  写信: ["写信", 0.8, 0.24, 1.45, 7, -0.37],
+  拍风景: ["相机", 1.27, 0.02, 2.32, 1, 0.06],
+  观星: ["观星", 1.42, -0.28, 2.3, 1, 0.1],
+  捧花: ["野花", 0.92, 0.08, 1.67, 2, 0.18],
+  熬糖: ["枫糖", 0.78, 0.3, 1.37, 7, 0.6],
+  采星砂: ["星砂", 1.33, -0.12, 2.13, 4, 0.35],
+  拾取: ["榛果", 0.49, 0.78, 1.3, 5, 0.12],
+  逛市场: ["面包", 0.91, 0, 1.6, 3, 0.12],
+};
 export function pose(p, dt, time, speed) {
   let { id, root, body, head, eyes, arms, legs, book, act } = p;
   p.phase += min(speed, 5.5) * dt * 3.6;
   p.wave = max(0, p.wave - dt);
   let walk = min(1, speed * 0.75),
     s = sin(p.phase) * walk,
-    rest = act === "躺着",
-    sport = act === "运动",
+    rest = act === "躺着" || act === "摔倒",
+    sport = act === "运动" || act === "跳操",
     read = ["工作", "拍照", "浇花", "送面包"].includes(act),
     ease = 1 - Math.exp(-9 * dt);
   body.position.y +=
@@ -317,6 +395,42 @@ export function pose(p, dt, time, speed) {
   p.tool.position.y = act === "拍照" ? 1.2 : 0.76;
   if (act === "拍照") for (let arm of arms) arm.rotation.x = -2.31;
   if (act === "浇花") p.tool.rotation.z = -0.48 + 0.27 * sin(time * 2);
+  if (rest) {
+    const { x, z } = p.pos,
+      a = root.rotation.y;
+    const normal = new T.Vector3(
+      height(x - 0.55, z) - height(x + 0.55, z),
+      1.1,
+      height(x, z - 0.55) - height(x, z + 0.55),
+    )
+      .normalize()
+      .applyAxisAngle(new T.Vector3(0, 1, 0), -a);
+    p.tilt.quaternion.slerp(
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), normal),
+      ease,
+    );
+    if (act === "摔倒")
+      arms.forEach((arm, i) => (arm.rotation.z = (i ? 1 : -1) * 1.55));
+  } else p.tilt.quaternion.slerp(new T.Quaternion(), ease);
+  const gesture = gestures[act];
+  if (p.held && p.lastAction !== act) p.held.visible = false;
+  if (gesture) {
+    const [defaultKind, y, bend, lift, freq, spin] = gesture;
+    const kind = act === "拾取" ? p.picked || defaultKind : defaultKind;
+    const wave = sin(time * freq);
+    p.props ??= {};
+    if (p.held) p.held.visible = false;
+    p.held = p.props[kind] ??= prop(body, kind, 0, y, 0.5);
+    p.held.visible = act !== "拾取" || p.busy < 0.55;
+    p.held.position.y = y + 0.055 * wave;
+    p.held.rotation.set(spin * wave, 0, 0.09 * wave);
+    arms.forEach(
+      (arm, i) => (arm.rotation.x = -lift + (i ? 1 : -1) * wave * 0.23),
+    );
+    body.rotation.x = bend * (1 + 0.24 * wave);
+    head.rotation.x = act === "观星" ? -0.38 : bend * 0.45;
+  }
+  p.lastAction = act;
   root.position.y +=
     (height(p.pos.x, p.pos.z) + 0.061 - root.position.y) * min(1, dt * 18);
 }

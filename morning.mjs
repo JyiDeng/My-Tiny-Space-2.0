@@ -27,7 +27,6 @@ if (
 old[day] = { text, a, b, place, delta };
 fs.writeFileSync(
   file + ".tmp",
-  "window.townNews=" +
-    JSON.stringify(Object.fromEntries(Object.entries(old).slice(-31))),
+  "window.townNews=" + JSON.stringify(Object.fromEntries(Object.entries(old))),
 );
 fs.renameSync(file + ".tmp", file);

@@ -22,19 +22,23 @@ const X = (i) => (i % N) * 0.5 - 154,
 function index(x, z) {
   return Math.round((z + 154) * 2) * N + Math.round((x + 154) * 2);
 }
-function clear(x, z, a, b) {
+function clear(x, z, a, b, pass = free) {
   let n = Math.ceil(hypot(a - x, b - z) * 6);
   for (let i = 1; i <= n; i++)
-    if (!free(x + ((a - x) * i) / n, z + ((b - z) * i) / n)) return false;
+    if (!pass(x + ((a - x) * i) / n, z + ((b - z) * i) / n)) return false;
   return true;
 }
 export function prepare() {
   for (let i = 0; i < size; i++) grid[i] = +free(X(i), Z(i));
 }
-export function route(pos, x, z) {
+export function route(pos, x, z, avoid = []) {
+  const pass = (a, b) =>
+    free(a, b) && avoid.every((q) => hypot(a - q.pos.x, b - q.pos.z) > 1.24);
+  const visible = (a, b, c, d) => clear(a, b, c, d, pass);
   let a = pos.x,
     b = pos.z;
-  if (clear(a, b, x, z)) return [[x, z]];
+  if (a > 200) return [[x, z]];
+  if (visible(a, b, x, z)) return [[x, z]];
   let start = index(a, b),
     best = start,
     d = Infinity;
@@ -42,7 +46,7 @@ export function route(pos, x, z) {
     for (let j = -2; j <= 2; j++) {
       let k = index(a, b) + i + j * N,
         dist = hypot(X(k) - a, Z(k) - b);
-      if (grid[k] && dist < d && clear(a, b, X(k), Z(k))) {
+      if (grid[k] && dist < d && visible(a, b, X(k), Z(k))) {
         start = k;
         d = dist;
       }
@@ -63,6 +67,7 @@ export function route(pos, x, z) {
     }
     for (let j of [k + 1, k - 1, k + N, k - N]) {
       if (!grid[j] || prev[j] !== -1 || abs(X(j) - X(k)) > 0.51) continue;
+      if (avoid.length && !pass(X(j), Z(j))) continue;
       prev[j] = k;
       queue[tail++] = j;
     }
@@ -74,11 +79,12 @@ export function route(pos, x, z) {
   let result = [];
   for (let i = 0; i < path.length;) {
     let j = i;
-    while (j + 1 < path.length && clear(a, b, ...path[j + 1])) j++;
+    while (j + 1 < path.length && visible(a, b, ...path[j + 1])) j++;
     result.push(path[j]);
     [a, b] = path[j];
     i = j + 1;
   }
+  if (free(x, z) && visible(a, b, x, z)) result.push([x, z]);
   return result;
 }
 const spots = [
@@ -104,7 +110,29 @@ const plans = [
   [6, 8, 0, 1, 10, 9, 5, 6],
 ];
 export function schedule(p, h) {
+  if (p.pos.x > 200 && p.pos.x < 500 && p.id < 6) {
+    const east = p.pos.x > 310;
+    return [
+      (east ? 360 : 260) + 3 * cos(p.id + floor(h)),
+      3 * sin(p.id),
+      "散步",
+      east ? "星光岛" : "枫糖岛",
+      floor(h),
+    ];
+  }
   if (p.meeting && h >= 11 && h < 14) return p.meeting;
+  if (p.id === 6)
+    return h < 6 || h >= 22
+      ? [0, 3, "躺着", "湖畔街", 0]
+      : [-1.1, -17.7, "钓鱼", "湖心栈桥", 1];
+  if (p.id > 6)
+    return [
+      (p.id === 7 ? 260 : 360) + (h < 12 ? 3 : -3),
+      0,
+      h < 12 ? "工作" : "运动",
+      p.id === 7 ? "枫糖岛" : "星光岛",
+      +(h >= 12),
+    ];
   let slot = [5, 8, 11, 14, 17, 19, 22, 24].findIndex((t) => h < t),
     spot = spots[plans[p.id][slot]];
   if (slot === 4 && [1, 4].includes(p.id))
@@ -116,8 +144,9 @@ export function schedule(p, h) {
   if (p.id === 1 && task === "散步") task = "拍照";
   if (p.id === 2 && [2, 3, 5].includes(slot)) task = "浇花";
   return [
-    spot[0],
-    spot[1],
+    spot[0] +
+      (spot === spots[1] ? p.id * 1.35 : spot === spots[4] ? p.id * 1.32 : 0),
+    spot[1] + (spot === spots[0] ? p.id * 1.3 : 0),
     slot === 0 || slot === 7 ? "躺着" : task,
     spot[3],
     slot,
@@ -125,6 +154,7 @@ export function schedule(p, h) {
 }
 export function reset(p) {
   p.path = [];
+  p.repath = 0;
   p.goal = null;
   p.pause = 0;
   p.act = "散步";
@@ -141,12 +171,75 @@ export function move(p, dx, dz, dt, speed) {
   let dist = min(speed * dt, len),
     x = pos.x,
     z = pos.z;
-  if (free(x + (dx / len) * dist, z)) pos.x += (dx / len) * dist;
-  if (free(pos.x, z + (dz / len) * dist)) pos.z += (dz / len) * dist;
+  let ux = dx / len,
+    uz = dz / len;
+  for (const q of residents) {
+    if (p === q || q.away) continue;
+    let a = x - q.pos.x,
+      b = z - q.pos.z;
+    if (hypot(a + ux * dist, b + uz * dist) >= 1.24 || a * ux + b * uz >= 0)
+      continue;
+    if (speed !== 12 && p.goal && (p.repath || 0) <= 0 && p.pos.x < 200) {
+      p.repath = 0.7;
+      p.path = route(
+        p.pos,
+        p.goal.x,
+        p.goal.z,
+        residents.filter(
+          (o) => o !== p && !o.away && hypot(o.pos.x - x, o.pos.z - z) < 6,
+        ),
+      );
+    }
+    if (
+      speed === 12 &&
+      !(q.fall > 0) &&
+      performance.now() > (p.safeUntil || 0)
+    ) {
+      p.fall = q.fall = 1.38;
+      p.safeUntil = q.safeUntil = performance.now() + 2400;
+      p.act = q.act = "摔倒";
+      return 0;
+    }
+    const side = a * uz - b * ux > 0 ? -1 : 1;
+    const u = (-b * side) / hypot(a, b),
+      v = (a * side) / hypot(a, b);
+    if (
+      free(x + u * dist, z + v * dist) &&
+      residents.every(
+        (o) =>
+          p === o ||
+          o.away ||
+          hypot(x + u * dist - o.pos.x, z + v * dist) >= 1.23,
+      )
+    ) {
+      pos.x += u * dist;
+      pos.z += v * dist;
+      return speed;
+    }
+    return 0;
+  }
+  const open = (a, b) =>
+    free(a, b) &&
+    residents.every(
+      (q) => q === p || q.away || hypot(a - q.pos.x, b - q.pos.z) >= 1.23,
+    );
+  if (open(x + ux * dist, z + uz * dist)) {
+    pos.x += ux * dist;
+    pos.z += uz * dist;
+  } else if (open(x + ux * dist, z)) pos.x += ux * dist;
+  else if (open(x, z + uz * dist)) pos.z += uz * dist;
   return hypot(pos.x - x, pos.z - z) / dt;
 }
 export function tick(p, dt, t, h, controlled, input) {
   let speed = 0;
+  p.repath = (p.repath || 0) - dt;
+  if (p.fall > 0) {
+    p.fall -= dt;
+    p.act = "摔倒";
+    pose(p, dt, t, 0);
+    if (p.fall <= 0) p.act = "散步";
+    return;
+  }
   if (p === controlled) {
     if (input.x || input.z) {
       p.act = "散步";
@@ -163,6 +256,7 @@ export function tick(p, dt, t, h, controlled, input) {
       act = "散步";
       if (hypot(x - p.pos.x, z - p.pos.z) < 1.85) {
         p.path = [];
+        p.repath = 0;
         p.goal = null;
       } else if (
         p.goal &&
@@ -186,9 +280,12 @@ export function tick(p, dt, t, h, controlled, input) {
         a - p.pos.x,
         b - p.pos.z,
         dt,
-        follow ? 13 : 1.45 + p.id * 0.12,
+        follow ? 13 : 1.45 + min(6, p.id) * 0.12,
       );
-      if (hypot(a - p.pos.x, b - p.pos.z) < 0.045) p.path.shift();
+      if (
+        hypot(a - p.pos.x, b - p.pos.z) < (p.path.length === 1 ? 0.18 : 0.045)
+      )
+        p.path.shift();
       else if (speed < 0.01) p.goal = null;
     } else p.act = act;
   }
