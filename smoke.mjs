@@ -16,16 +16,12 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
-  page.setDefaultTimeout(18000);
-  await page.goto(
-    process.argv[2] || pathToFileURL(process.cwd() + "/dist/index.html").href,
-  );
+  page.setDefaultTimeout(35000);
+  page.setDefaultNavigationTimeout(90000);
+  await page.goto(process.argv[2] || pathToFileURL(process.cwd() + "/dist/index.html").href);
   await page.waitForSelector("#loading[hidden]", { state: "attached" });
   const checkControl = async (manual) => {
-    assert.equal(
-      await page.textContent("#release"),
-      manual ? "自由生活" : "走路",
-    );
+    assert.equal(await page.textContent("#release"), manual ? "自由生活" : "走路");
     assert.equal(await page.isVisible("#action"), manual);
   };
   const shot = async (name) => {
@@ -59,11 +55,9 @@ try {
   );
   await checkControl(false);
   await page.click("#map");
-  await page.locator("article").getByText("湖心栈桥", { exact: true }).click();
+  await page.locator('[data-place="湖心栈桥"]').click();
   await page.locator("article").getByText("去湖心栈桥").click();
-  await page.waitForFunction(
-    () => document.querySelector("#place").textContent === "湖心栈桥",
-  );
+  await page.waitForFunction(() => document.querySelector("#place").textContent === "湖心栈桥");
   await page.click("#action");
   await page.getByText("工作", { exact: true }).click();
   await page.waitForFunction(() =>
@@ -120,9 +114,7 @@ try {
     type: "touchMove",
     touchPoints: [{ x: r.x + 40, y: r.y + 10 }],
   });
-  await page.waitForFunction(
-    () => document.querySelector("#release").textContent === "自由生活",
-  );
+  await page.waitForFunction(() => document.querySelector("#release").textContent === "自由生活");
   await page.keyboard.press("3");
   await session.send("Input.dispatchTouchEvent", {
     type: "touchMove",

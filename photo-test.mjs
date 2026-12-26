@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const browser = await chromium.launch({
   channel: "chrome",
-  args: process.env.NO_GL ? ["--disable-webgl", "--disable-gpu"] : [],
+  args: process.env.NO_GL
+    ? ["--disable-webgl", "--disable-gpu"]
+    : ["--enable-unsafe-swiftshader"],
 });
 try {
   for (const width of [1280, 320]) {
@@ -15,30 +17,22 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20000);
-    await page.goto(
-      process.argv[2] || pathToFileURL(process.cwd() + "/dist/index.html").href,
-    );
+    await page.goto(process.argv[2] || pathToFileURL(process.cwd() + "/dist/index.html").href);
     await page.waitForSelector("#loading[hidden]", { state: "attached" });
     if (process.env.NO_GL) {
-      assert(
-        await page.evaluate(
-          () => !!document.querySelector("#world").getContext("2d"),
-        ),
-      );
+      assert(await page.evaluate(() => !!document.querySelector("#world").getContext("2d")));
       await page.click("#map");
-      await page.getByText("苹果村", { exact: true }).click();
+      await page.locator(".maplinks select").selectOption({ label: "苹果村" });
       await page.getByText("去苹果村").click();
-      await page.waitForFunction(
-        () => document.querySelector("#place").textContent === "苹果村",
-      );
+      await page.waitForFunction(() => document.querySelector("#place").textContent === "苹果村");
       await page.click("#diary");
       await page.click("#close");
     }
-    console.log(
-      await page.evaluate(() =>
-        document.querySelector("#world").getContext("2d") ? "2D" : "3D",
-      ),
+    const mode = await page.evaluate(() =>
+      document.querySelector("#world").getContext("2d") ? "2D" : "3D",
     );
+    assert.equal(mode, process.env.NO_GL ? "2D" : "3D");
+    console.log(mode);
     const nav = await page.locator("nav").boundingBox();
     assert(nav.x + nav.width <= width);
     const download = page.waitForEvent("download");

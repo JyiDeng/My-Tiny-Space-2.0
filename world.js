@@ -10,14 +10,25 @@ export const scene = new T.Scene(),
   clamp = (x, a = 0, b = 1) => min(b, max(a, x)),
   smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 export const lake = (x, z) => hypot(x / 43, (z + 39) / 30);
-export const snow = (x, z) =>
-  smooth((x - z * 0.42 - 48 + sin(z * 0.24) * 3) / 22);
+export const snow = (x, z) => smooth((x - z * 0.42 - 48 + sin(z * 0.24) * 3) / 22);
 export const islands = [260, 360];
+export const crossings = [155, 279, 379];
+export const islets = [
+  [202, 8],
+  [260, 15.4],
+  [310, 8],
+  [360, 15.4],
+  [435, 12.5],
+];
 export function region(x) {
-  return islands.findIndex((cx) => abs(x - cx) < 25) + 1;
+  if (x > 500) return 0;
+  return x >= crossings[2] ? 3 : x >= crossings[1] ? 2 : x >= crossings[0] ? 1 : 0;
 }
+export const allowed = (p, r) => p.id < 6 || p.id - 6 === r;
+export const accessible = (p, x) =>
+  x > 500 || (allowed(p, region(x)) && (p.id >= 6 || region(x) < (p.level ?? 1)));
 export function height(x, z) {
-  if (x > 200) return 0;
+  if ((x >= 150 && abs(z) < 5) || x > 176) return 0;
   if (abs(x) < 1.7 && z >= -19 && z < -7) return 0.21;
   const west = smooth((32 - hypot(x + 115, z - 42)) / 12);
   const east = smooth((32 - hypot(x - 115, z + 42)) / 12);
@@ -30,11 +41,20 @@ export function height(x, z) {
       (10 + 7 * sin(x * 0.06) * cos(z * 0.07) + 5 * cos(z * 0.105)) +
     smooth((max(abs(x), abs(z)) - 150) / 24) * 22 -
     1.6 * smooth((1.04 - lake(x, z)) * 6);
-  return base * (1 - west - east) + west * 6 + east * 15;
+  const h = base * (1 - west - east) + west * 6 + east * 15;
+  // The postal road descends to sea level. Cut away the ridge at its mouth.
+  const port = smooth((x - 62) / 83) * smooth((23 - abs(z)) / 18);
+  return (
+    (h * (1 - port) - 2.7 * smooth((x - 151) / 5) * smooth((abs(z) - 2.5) / 4)) *
+      (1 - smooth((x - 154) / 20)) -
+    3 * smooth((x - 154) / 20)
+  );
 }
 export const blocks = [],
   houses = [],
   paths = [
+    [51, 9, 75, 0],
+    [75, 0, 155, 0],
     [-49, 9, -96, 42],
     [-96, 42, -135, 42],
     [66, -8, 96, -42],
@@ -71,41 +91,32 @@ const cell = (x, z) => Math.floor(x / 8) * 1000 + Math.floor(z / 8);
 export function block(x, z, w, d = w) {
   const obstacle = { x, z, w, d };
   blocks.push(obstacle);
-  for (
-    let i = Math.floor((x - w - 0.36) / 8);
-    i <= Math.floor((x + w + 0.36) / 8);
-    i++
-  )
-    for (
-      let j = Math.floor((z - d - 0.36) / 8);
-      j <= Math.floor((z + d + 0.36) / 8);
-      j++
-    ) {
+  for (let i = Math.floor((x - w - 0.36) / 8); i <= Math.floor((x + w + 0.36) / 8); i++)
+    for (let j = Math.floor((z - d - 0.36) / 8); j <= Math.floor((z + d + 0.36) / 8); j++) {
       const k = i * 1000 + j;
       if (!cells.has(k)) cells.set(k, []);
       cells.get(k).push(obstacle);
     }
 }
 export function free(x, z) {
-  if (x > 200) {
-    if (x > 500)
+  if (x > 154) {
+    if (x > 500) return abs(x - 600) < 4.4 && abs(z) < 3.9 && !(z < -1.55 && abs(x - 600) > 1.25);
+    if (x <= 435 && abs(z) < 1.78) return true;
+    for (const [center, radius] of islets) {
+      const u = abs(x - center);
+      if (hypot(u, z) > radius - 0.65) continue;
+      if (center === 435) return hypot(x - 435, z + 5.4) > 3.85;
+      if (center === 202) return !(abs(x - center) < 4.55 && abs(z + 5.4) < 0.36);
+      if (center === 310) return !(abs(x - center) < 2.2 && abs(z + 3.3) < 1.05);
       return (
-        abs(x - 600) < 4.4 &&
-        abs(z) < 3.9 &&
-        !(z < -1.55 && abs(x - 600) > 1.25)
+        !(u < 4.45 && z < -5.42) &&
+        !(u > 3.35 && u < 10.7 && abs(z + 6) < 0.53) &&
+        (abs(z) < 2.1 || hypot(u, z) < 12.65)
       );
-    const center = islands[region(x) - 1];
-    return (
-      hypot(x - center, z) < 12.25 &&
-      !(abs(x - center) < 4.3 && abs(z + 9) < 3.55) &&
-      !(abs(x - center) > 3.82 && abs(x - center) < 10.4 && abs(z + 6) < 0.49)
-    );
+    }
+    return false;
   }
-  if (
-    abs(x) > 154 ||
-    abs(z) > 154 ||
-    (lake(x, z) < 1.025 && !(abs(x) < 1.32 && z > -18.65))
-  )
+  if (abs(x) > 154 || abs(z) > 154 || (lake(x, z) < 1.025 && !(abs(x) < 1.32 && z > -18.65)))
     return false;
   for (let b of cells.get(cell(x, z)) || [])
     if (abs(x - b.x) < b.w + 0.36 && abs(z - b.z) < b.d + 0.36) return false;
@@ -151,6 +162,7 @@ export function bake() {
   land.traverse((o) => {
     if (!o.isMesh) return;
     let key =
+      (o.userData.building ? "house" : "land") +
       o.geometry.id +
       "_" +
       floor(o.matrixWorld.elements[12] / 30) +
@@ -173,10 +185,15 @@ export function bake() {
  }`,
     );
   };
+  const solid = new T.MeshStandardMaterial({ roughness: 1 });
   for (let a of batches.values()) {
     let m = a[0].material,
       paint = m !== glass && m !== lamps;
-    let inst = new T.InstancedMesh(a[0].geometry, paint ? white : m, a.length);
+    let inst = new T.InstancedMesh(
+      a[0].geometry,
+      paint ? (a[0].userData.building ? solid : white) : m,
+      a.length,
+    );
     a.forEach((o, i) => {
       inst.setMatrixAt(i, o.matrixWorld);
       if (paint) inst.setColorAt(i, o.material.color);
@@ -198,13 +215,11 @@ export function terrain() {
       z = pos.getZ(i),
       h = height(x, z),
       d = road(x, z);
-    pos.setY(i, abs(x) < 1.7 && z < -7 && z >= -19 ? -0.45 : h);
+    const ground = abs(x) < 1.7 && z < -7 && z >= -19 ? -0.45 : h;
+    pos.setY(i, x > 151 ? ground - 2.2 * smooth((x - 151) / 3) : ground);
     let c = new C(0x84ba46).lerp(
       new C(0xd7d961),
-      0.44 +
-        0.21 * sin(x * 0.6 + z * 0.41) +
-        0.2 * cos(z * 0.75) +
-        rand() * 0.13,
+      0.44 + 0.21 * sin(x * 0.6 + z * 0.41) + 0.2 * cos(z * 0.75) + rand() * 0.13,
     );
     c.lerp(new C(0xf6d596), smooth((1.09 - lake(x, z)) * 18))
       .lerp(new C(0xe7c08a), smooth((2.45 - d + rand() * 0.45) * 2))
@@ -213,10 +228,7 @@ export function terrain() {
   }
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
-  let m = new T.Mesh(
-    g,
-    new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
-  );
+  let m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }));
   m.receiveShadow = true;
   scene.add(m);
   // Offset rows of irregular stone pavers
@@ -240,16 +252,7 @@ export function terrain() {
       );
     }
   for (let i = 0; i < 28; i++)
-    B(
-      land,
-      i % 2 ? 0xb87745 : 0xc98958,
-      0,
-      0.135,
-      -7 - i * 0.43,
-      3.4,
-      0.16,
-      0.405,
-    );
+    B(land, i % 2 ? 0xb87745 : 0xc98958, 0, 0.135, -7 - i * 0.43, 3.4, 0.16, 0.405);
   for (let x of [-1.53, 1.53])
     for (let z = -8; z > -20; z -= 2.6) {
       P(land, 0x70412c, x, 0, z, 0.12, 1.65, 0.12);

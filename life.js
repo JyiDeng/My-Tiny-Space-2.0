@@ -1,5 +1,6 @@
 import {
   free,
+  accessible,
   abs,
   hypot,
   sin,
@@ -12,8 +13,8 @@ import {
   clamp,
 } from "./world.js";
 import { residents, pose } from "./people.js";
-const N = 617,
-  size = N * N,
+const N = 1205,
+  size = N * 617,
   grid = new Uint8Array(size),
   prev = new Int32Array(size),
   queue = new Int32Array(size);
@@ -32,12 +33,11 @@ export function prepare() {
   for (let i = 0; i < size; i++) grid[i] = +free(X(i), Z(i));
 }
 export function route(pos, x, z, avoid = []) {
-  const pass = (a, b) =>
-    free(a, b) && avoid.every((q) => hypot(a - q.pos.x, b - q.pos.z) > 1.24);
+  const pass = (a, b) => free(a, b) && avoid.every((q) => hypot(a - q.pos.x, b - q.pos.z) > 1.24);
   const visible = (a, b, c, d) => clear(a, b, c, d, pass);
   let a = pos.x,
     b = pos.z;
-  if (a > 200) return [[x, z]];
+  if (a > 500) return [[x, z]];
   if (visible(a, b, x, z)) return [[x, z]];
   let start = index(a, b),
     best = start,
@@ -110,21 +110,23 @@ const plans = [
   [6, 8, 0, 1, 10, 9, 5, 6],
 ];
 export function schedule(p, h) {
-  if (p.pos.x > 200 && p.pos.x < 500 && p.id < 6) {
-    const east = p.pos.x > 310;
-    return [
-      (east ? 360 : 260) + 3 * cos(p.id + floor(h)),
-      3 * sin(p.id),
-      "散步",
-      east ? "星光岛" : "枫糖岛",
-      floor(h),
-    ];
+  if (p.pos.x >= 155 && p.pos.x < 500 && p.id < 6) {
+    const [island, name] =
+      p.pos.x < 227
+        ? [202, "风铃屿"]
+        : p.pos.x < 279
+          ? [260, "枫糖岛"]
+          : p.pos.x < 335
+            ? [310, "月贝滩"]
+            : p.pos.x < 379
+              ? [360, "星光岛"]
+              : [435, "雾灯台"];
+    return [island + 3 * cos(p.id + floor(h)), 3 * sin(p.id), "散步", name, name + floor(h)];
   }
+  if (p.rendezvous && p.pos.x < 155) return p.rendezvous;
   if (p.meeting && h >= 11 && h < 14) return p.meeting;
   if (p.id === 6)
-    return h < 6 || h >= 22
-      ? [0, 3, "躺着", "湖畔街", 0]
-      : [-1.1, -17.7, "钓鱼", "湖心栈桥", 1];
+    return h < 6 || h >= 22 ? [0, 3, "躺着", "湖畔街", 0] : [-1.1, -17.7, "钓鱼", "湖心栈桥", 1];
   if (p.id > 6)
     return [
       (p.id === 7 ? 260 : 360) + (h < 12 ? 3 : -3),
@@ -136,16 +138,13 @@ export function schedule(p, h) {
   let slot = [5, 8, 11, 14, 17, 19, 22, 24].findIndex((t) => h < t),
     spot = spots[plans[p.id][slot]];
   if (slot === 4 && [1, 4].includes(p.id))
-    return p.id === 1
-      ? [115, -42, "拍照", "雪松村", slot]
-      : [-115, 42, "工作", "苹果村", slot];
+    return p.id === 1 ? [115, -42, "拍照", "雪松村", slot] : [-115, 42, "工作", "苹果村", slot];
   let task = spot[2];
   if (p.id === 0 && spot[3] === "面包店") task = "送面包";
   if (p.id === 1 && task === "散步") task = "拍照";
   if (p.id === 2 && [2, 3, 5].includes(slot)) task = "浇花";
   return [
-    spot[0] +
-      (spot === spots[1] ? p.id * 1.35 : spot === spots[4] ? p.id * 1.32 : 0),
+    spot[0] + (spot === spots[1] ? p.id * 1.35 : spot === spots[4] ? p.id * 1.32 : 0),
     spot[1] + (spot === spots[0] ? p.id * 1.3 : 0),
     slot === 0 || slot === 7 ? "躺着" : task,
     spot[3],
@@ -153,6 +152,8 @@ export function schedule(p, h) {
   ];
 }
 export function reset(p) {
+  p.sceneAction?.cancel();
+  p.trip = null;
   p.path = [];
   p.repath = 0;
   p.goal = null;
@@ -166,35 +167,31 @@ export function move(p, dx, dz, dt, speed) {
   if (len < 0.0001) return 0;
   let angle = Math.atan2(dx, dz),
     r = root.rotation.y;
-  root.rotation.y +=
-    Math.atan2(sin(angle - r), cos(angle - r)) * min(1, dt * 13);
+  root.rotation.y += Math.atan2(sin(angle - r), cos(angle - r)) * min(1, dt * 13);
   let dist = min(speed * dt, len),
     x = pos.x,
     z = pos.z;
   let ux = dx / len,
     uz = dz / len;
+  if (!accessible(p, x + ux * dist)) {
+    p.blockedAt = x + ux * dist;
+    return 0;
+  }
   for (const q of residents) {
     if (p === q || q.away) continue;
     let a = x - q.pos.x,
       b = z - q.pos.z;
-    if (hypot(a + ux * dist, b + uz * dist) >= 1.24 || a * ux + b * uz >= 0)
-      continue;
-    if (speed !== 12 && p.goal && (p.repath || 0) <= 0 && p.pos.x < 200) {
+    if (hypot(a + ux * dist, b + uz * dist) >= 1.24 || a * ux + b * uz >= 0) continue;
+    if (speed !== 12 && p.goal && (p.repath || 0) <= 0 && p.pos.x < 500) {
       p.repath = 0.7;
       p.path = route(
         p.pos,
         p.goal.x,
         p.goal.z,
-        residents.filter(
-          (o) => o !== p && !o.away && hypot(o.pos.x - x, o.pos.z - z) < 6,
-        ),
+        residents.filter((o) => o !== p && !o.away && hypot(o.pos.x - x, o.pos.z - z) < 6),
       );
     }
-    if (
-      speed === 12 &&
-      !(q.fall > 0) &&
-      performance.now() > (p.safeUntil || 0)
-    ) {
+    if (speed === 12 && !(q.fall > 0) && performance.now() > (p.safeUntil || 0)) {
       p.fall = q.fall = 1.38;
       p.safeUntil = q.safeUntil = performance.now() + 2400;
       p.act = q.act = "摔倒";
@@ -205,11 +202,9 @@ export function move(p, dx, dz, dt, speed) {
       v = (a * side) / hypot(a, b);
     if (
       free(x + u * dist, z + v * dist) &&
+      accessible(p, x + u * dist) &&
       residents.every(
-        (o) =>
-          p === o ||
-          o.away ||
-          hypot(x + u * dist - o.pos.x, z + v * dist) >= 1.23,
+        (o) => p === o || o.away || hypot(x + u * dist - o.pos.x, z + v * dist) >= 1.23,
       )
     ) {
       pos.x += u * dist;
@@ -220,9 +215,8 @@ export function move(p, dx, dz, dt, speed) {
   }
   const open = (a, b) =>
     free(a, b) &&
-    residents.every(
-      (q) => q === p || q.away || hypot(a - q.pos.x, b - q.pos.z) >= 1.23,
-    );
+    accessible(p, a) &&
+    residents.every((q) => q === p || q.away || hypot(a - q.pos.x, b - q.pos.z) >= 1.23);
   if (open(x + ux * dist, z + uz * dist)) {
     pos.x += ux * dist;
     pos.z += uz * dist;
@@ -232,6 +226,10 @@ export function move(p, dx, dz, dt, speed) {
 }
 export function tick(p, dt, t, h, controlled, input) {
   let speed = 0;
+  if (p.follow && controlled && !accessible(p, controlled.pos.x)) {
+    reset(p);
+    p.saidGoodbye = true;
+  }
   p.repath = (p.repath || 0) - dt;
   if (p.fall > 0) {
     p.fall -= dt;
@@ -240,7 +238,52 @@ export function tick(p, dt, t, h, controlled, input) {
     if (p.fall <= 0) p.act = "散步";
     return;
   }
-  if (p === controlled) {
+  if (p.sceneAction && p === controlled && (input.x || input.z)) p.sceneAction.cancel();
+  if (p.sceneAction) {
+    const { a, b, start } = p.sceneAction;
+    const q = p === a ? b : a;
+    const x = q.pos.x - p.pos.x,
+      z = q.pos.z - p.pos.z;
+    // Stand within reaching distance before the exchange, using ordinary collisions.
+    const gap = hypot(x, z);
+    if (t - start < 1.65 && gap > 0.01 && Math.abs(gap - 1.85) > 0.055 && p.pos.x < 500) {
+      const step = gap > 1.85 ? 1 : -1;
+      speed = move(p, x * step, z * step, dt, Math.min(0.86, Math.abs(gap - 1.85) / dt));
+      p.root.rotation.y = Math.atan2(x, z);
+    }
+    pose(p, dt, t, speed);
+    return;
+  }
+  if (p === controlled && p.trip && (input.x || input.z)) reset(p);
+  if (p === controlled && p.trip) {
+    const trip = p.trip;
+    const remaining = hypot(p.pos.x - trip.x, p.pos.z - trip.z);
+    if (remaining < 1.05 || (!p.path.length && remaining < 2.6)) {
+      reset(p);
+      trip.arrive();
+    } else {
+      if (!p.path.length && p.repath <= 0) {
+        p.path = route(p.pos, trip.x, trip.z);
+        p.repath = 0.7;
+      }
+      if (p.path.length) {
+        const [x, z] = p.path[0];
+        speed = move(p, x - p.pos.x, z - p.pos.z, dt, 10.8);
+        if (
+          hypot(p.pos.x - x, p.pos.z - z) < 0.07 &&
+          p.path[0]?.[0] === x &&
+          p.path[0]?.[1] === z
+        )
+          p.path.shift();
+      }
+      trip.stalled = speed > 0.1 ? 0 : trip.stalled + dt;
+      if (trip.stalled > 1.3) {
+        p.path = [];
+        trip.stalled = 0;
+        p.repath = 0;
+      }
+    }
+  } else if (p === controlled) {
     if (input.x || input.z) {
       p.act = "散步";
       speed = move(p, input.x, input.z, dt, input.speed);
@@ -258,34 +301,18 @@ export function tick(p, dt, t, h, controlled, input) {
         p.path = [];
         p.repath = 0;
         p.goal = null;
-      } else if (
-        p.goal &&
-        hypot(p.goal.x - x, p.goal.z - z) > 1.5 &&
-        t - p.goal.time > 0.65
-      )
+      } else if (p.goal && hypot(p.goal.x - x, p.goal.z - z) > 1.5 && t - p.goal.time > 0.65)
         p.goal = null;
     }
-    if (
-      p.goal?.slot !== slot &&
-      (!follow || hypot(x - p.pos.x, z - p.pos.z) >= 1.85)
-    ) {
+    if (p.goal?.slot !== slot && (!follow || hypot(x - p.pos.x, z - p.pos.z) >= 1.85)) {
       p.goal = { x, z, slot, time: t };
       p.path = route(p.pos, x, z);
     }
     if (p.path.length) {
       let [a, b] = p.path[0];
       p.act = "散步";
-      speed = move(
-        p,
-        a - p.pos.x,
-        b - p.pos.z,
-        dt,
-        follow ? 13 : 1.45 + min(6, p.id) * 0.12,
-      );
-      if (
-        hypot(a - p.pos.x, b - p.pos.z) < (p.path.length === 1 ? 0.18 : 0.045)
-      )
-        p.path.shift();
+      speed = move(p, a - p.pos.x, b - p.pos.z, dt, follow ? 13 : 1.45 + min(6, p.id) * 0.12);
+      if (hypot(a - p.pos.x, b - p.pos.z) < (p.path.length === 1 ? 0.18 : 0.045)) p.path.shift();
       else if (speed < 0.01) p.goal = null;
     } else p.act = act;
   }

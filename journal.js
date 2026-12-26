@@ -1,167 +1,180 @@
-import * as T from "three";
-import { doll, residents } from "./people.js";
-import { S, B, P, K } from "./world.js";
-import { prop } from "./scenery.js";
-const dateKey = (d) => d.toLocaleDateString("sv-SE");
-export function activity(text) {
-  return (
-    [
-      /城堡/,
-      /雪人/,
-      /雪球/,
-      /花|浇水/,
-      /画|颜料/,
-      /鱼/,
-      /照相|拍照/,
-      /苹果/,
-      /星星/,
-      /信|书/,
-    ]
-      .map(
-        (r, i) =>
-          r.test(text) &&
-          [
-            "城堡",
-            "雪人",
-            "雪球",
-            "种花",
-            "画画",
-            "钓鱼",
-            "相机",
-            "苹果",
-            "观星",
-            "写信",
-          ][i],
-      )
-      .find(Boolean) || "面包"
-  );
+let firstArt;
+export const setCover = (url) => {
+  firstArt = url;
+};
+import initial from "./docs/post/editions.json" with { type: "json" };
+import { read, write } from "./account.js";
+const $ = (s) => document.querySelector(s);
+export const dateKey = (d) => d.toLocaleDateString("sv-SE");
+export const dayToday = (time = Date.now()) => {
+  const t = new Date(time);
+  if (t.getHours() < 8) t.setDate(t.getDate() - 1);
+  return dateKey(t);
+};
+export function readEditions(news, now = Date.now()) {
+  const latest = dayToday(now),
+    items = {};
+  for (const [day, e] of Object.entries(news || {})) {
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+      day > latest ||
+      !e ||
+      !e.text ||
+      !["苹果村", "雪松村", "湖畔街"].includes(e.place) ||
+      ![4, -3].includes(e.delta)
+    )
+      continue;
+    const item = { a: e.a, b: e.b, text: e.text, place: e.place, delta: e.delta, ai: true };
+    if (e.image === "post/" + day + ".webp") item.image = e.image;
+    items[day] = item;
+  }
+  return items;
 }
-const actors = new Map();
-function picture(canvas, e, r) {
-  const c = canvas.getContext("2d"),
-    kind = activity(e.text),
-    snow = e.place === "雪松村" || /雪/.test(e.text);
-  const pair = [e.a, e.b].map((name) => residents.find((p) => p.name === name));
-  if (!r || pair.some((p) => !p)) {
-    c.fillStyle = snow ? "#d6edff" : "#c1ebaf";
-    c.fillRect(0, 0, 800, 400);
-    pair.forEach((p, i) => {
-      if (p) c.drawImage(p.btn.firstChild, 80 + i * 420, 55, 220, 220);
-    });
-    c.font = "88px system-ui";
-    c.fillText(
-      {
-        种花: "🌷",
-        雪球: "❄️",
-        城堡: "🏰",
-        雪人: "⛄",
-        钓鱼: "🎣",
-        画画: "🎨",
-      }[kind] || "🥐",
-      350,
-      265,
-    );
-    return;
-  }
-  const set = new T.Scene(),
-    cam = new T.PerspectiveCamera(33, 2, 0.05, 40);
-  set.background = new T.Color(0x9be0f6);
-  const sun = new T.DirectionalLight(0xffeed0, 2.5);
-  sun.position.set(3, 6, 4);
-  set.add(sun, new T.HemisphereLight(0xffffff, 0xffdec8, 2));
-  B(set, snow ? 0xe1f3ff : 0xa9d471, 0, -0.1, 0, 20, 0.2, 14);
-  for (let i = -5; i <= 5; i++) {
-    let x = i * 1.09,
-      z = -2 - Math.cos(i * 4);
-    P(set, 0x995636, x, 0.8, z, 0.12, 1.6, 0.12);
-    K(set, snow ? 0x569695 : 0x6ab56d, x, 1.7, z, 0.98, 2.7, 0.98);
-    if (snow) K(set, 0xffffff, x, 2, z, 0.83, 2.23, 0.83);
-    if (e.place === "苹果村")
-      S(set, 0xea5332, x, 1.26, z + 0.69, 0.16, 0.16, 0.16);
-  }
-  pair.forEach((p, i) => {
-    if (!actors.has(p.id)) {
-      let actor = doll(p.id, 0, 0);
-      actor.root.removeFromParent();
-      actors.set(p.id, actor);
+export function issueFeed(deliver) {
+  let last = "",
+    busy = false,
+    nextPoll = 0;
+  const update = (items) => {
+    const available = readEditions(items);
+    const newest = Object.keys(available).sort().at(-1);
+    if (newest) last = newest;
+    deliver(available);
+  };
+  update(initial);
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    try {
+      if (location.protocol === "file:") {
+        await new Promise((resolve) => {
+          const script = document.createElement("script");
+          script.src = "./daily.js?t=" + Date.now();
+          script.onload = script.onerror = () => {
+            script.remove();
+            resolve();
+          };
+          document.head.append(script);
+        });
+        update({ ...initial, ...window.townNews });
+      } else {
+        const base = import.meta.env.DEV ? "./docs/" : "./";
+        const url = base + "post/editions.json?t=" + Math.floor(Date.now() / 60000);
+        const result = await fetch(url, { cache: "no-cache" });
+        if (result.ok) update(await result.json());
+      }
+    } catch {
+      /* Previously opened issues remain available offline. */
+    } finally {
+      busy = false;
+      nextPoll = Date.now() + 60000;
     }
-    let a = actors.get(p.id),
-      s = i ? 1 : -1;
-    set.add(a.root);
-    a.root.position.set(s * 1.13, 0, 0);
-    a.root.rotation.y = -s * 0.69;
-    a.head.rotation.x = 0.17;
-    a.arms.forEach((arm, j) => (arm.rotation.x = i === j ? -0.6 : -1.48));
-    a.body.rotation.x = kind === "种花" ? 0.29 : 0.1;
-    S(set, 0x8ba7a4, s * 1.13, 0.012, 0, 0.5, 0.012, 0.32);
+  }
+  refresh();
+  // Check the publication date on the device, independent of the game's clock.
+  setInterval(() => {
+    if (!document.hidden && last !== dayToday() && Date.now() >= nextPoll) refresh();
+  }, 15000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
   });
-  prop(
-    set,
-    kind,
-    0,
-    kind === "种花" ? 0.34 : kind === "城堡" ? 0.36 : 0.55,
-    0.62,
-  ).scale.setScalar(kind === "城堡" ? 1.21 : 1.54);
-  for (let i = -3; i <= 3; i++)
-    if (Math.abs(i) > 1) prop(set, snow ? "雪球" : "野花", i * 0.85, 0.14, 1);
-  cam.position.set(0, 2.04, 4.7);
-  cam.lookAt(0, 1, 0);
-  r.setSize(800, 400);
-  r.render(set, cam);
-  c.drawImage(r.domElement, 0, 0);
+  return () => {
+    if (last !== dayToday()) refresh();
+  };
 }
-export function calendar(
-  data,
-  panel,
-  r,
-  selected = data.day || dateKey(new Date()),
-) {
+function artURL(day, e) {
+  if (e.image !== "post/" + day + ".webp") return null;
+  if (day === "2026-12-26") return firstArt;
+  return (import.meta.env.DEV ? "./docs/" : "./") + e.image;
+}
+function add(parent, tag, txt, cls = "") {
+  const el = document.createElement(tag);
+  el.textContent = txt;
+  el.className = cls;
+  parent.append(el);
+  return el;
+}
+function pageArt(container, day, e, open) {
+  const url = artURL(day, e);
+  if (!url) return;
+  const f = add(container, "button", "", "artwork");
+  f.title = "放大今日插画";
+  const pic = new Image();
+  pic.alt = e.text;
+  pic.onerror = () => {
+    f.replaceWith(add(container, "p", "插画暂时无法加载，稍后可以重新打开。", "muted"));
+  };
+  pic.src = url;
+  f.append(pic);
+  f.onclick = open;
+}
+export function calendar(data, panel, selected, full = false) {
+  const days = Object.keys(data.history)
+    .filter((d) => d <= dayToday())
+    .sort();
+  selected ??= days.at(-1) || dateKey(new Date());
   const date = new Date(selected + "T12:00:00"),
     y = date.getFullYear(),
     m = date.getMonth(),
     today = dateKey(new Date());
-  panel(
-    "🌼 晴湖日历",
-    '<div class="months"></div><div class="days"></div><div class="story"></div>',
-  );
-  const $ = (s) => document.querySelector(s);
-  function button(where, label, day) {
-    const b = document.createElement("button");
-    b.textContent = label;
-    b.onclick = () => calendar(data, panel, r, day);
-    $(where).append(b);
-    return b;
+  const e = selected <= dayToday() ? data.history[selected] : null;
+  const open = (d = selected, large = false) => calendar(data, panel, d, large);
+  if (full && e) {
+    panel("画报原图", '<div class="folio"></div>');
+    const box = $(".folio");
+    pageArt(box, selected, e, () => open());
+    add(box, "p", e.text);
+    add(box, "button", "返回画报").onclick = () => open();
+    return;
   }
-  button(".months", "‹", dateKey(new Date(y, m - 1, 1)));
-  $(".months").append(y + " 年 " + (m + 1) + " 月");
-  button(".months", "›", dateKey(new Date(y, m + 1, 1)));
-  button(".months", "今天", today);
+  panel(
+    "晴湖画报",
+    '<div class="journal"><section><div class="months"></div><div class="days"></div><div class="daylinks"></div></section><section class="story"></section></div>',
+  );
+  const button = (parent, txt, day) => {
+    const b = add($(parent), "button", txt);
+    b.onclick = () => open(day);
+    return b;
+  };
+  button(".months", "‹", dateKey(new Date(y, m - 1, 1))).title = "上个月";
+  add($(".months"), "b", y + " 年 " + (m + 1) + " 月");
+  button(".months", "›", dateKey(new Date(y, m + 1, 1))).title = "下个月";
   const grid = $(".days");
-  for (let s of "一二三四五六日")
-    grid.append(
-      Object.assign(document.createElement("span"), { textContent: s }),
-    );
+  for (const s of "一二三四五六日") add(grid, "span", s);
   for (let i = 1; i <= new Date(y, m + 1, 0).getDate(); i++) {
-    let d = new Date(y, m, i),
+    const d = new Date(y, m, i),
       day = dateKey(d),
       b = button(".days", i, day);
     if (i === 1) b.style.gridColumnStart = ((d.getDay() + 6) % 7) + 1;
-    if (data.history[day]) b.classList.add("flower");
+    if (days.includes(day)) b.classList.add("flower");
     if (day === selected) b.classList.add("primary");
     b.setAttribute("aria-label", day);
+    if (day === today) b.setAttribute("aria-current", "date");
   }
-  let e = data.history[selected],
-    story = $(".story");
+  button(".daylinks", "今天", today);
+  if (days.length) button(".daylinks", "最新一期", days.at(-1));
+  const box = $(".story");
+  box.dataset.date = selected;
   if (!e) {
-    story.textContent =
-      selected +
-      (selected >= today ? " · 当地时间早上 8 点发布" : " · 当天没有记录");
+    add(box, "b", selected);
+    add(
+      box,
+      "p",
+      selected >= today ? "早上八点开始制作今天的画报。来看看上期的故事吧。" : "当天没有画报。",
+    );
     return;
   }
-  story.innerHTML =
-    '<canvas width="800" height="400"></canvas><b></b><div></div>';
-  picture(story.firstChild, e, r);
-  story.children[1].textContent =
-    selected + " · " + e.place + " · " + e.a + "和" + e.b;
-  story.lastChild.textContent = e.text;
+  const seen = read("read");
+  if (selected === days.at(-1)) {
+    seen.issue = selected;
+    write("read", seen);
+    $("#calendar").classList.remove("unread");
+  }
+  pageArt(box, selected, e, () => open(selected, true));
+  add(box, "small", selected + "　·　" + e.place, "stamp-date");
+  add(box, "b", e.a + "和" + e.b + "　" + (e.delta > 0 ? "好感 +" : "好感 ") + e.delta);
+  add(box, "p", e.text);
+  const prev = days.filter((d) => d < selected).at(-1),
+    next = days.find((d) => d > selected);
+  if (prev) button(".story", "上一期", prev);
+  if (next) button(".story", "下一期", next);
 }

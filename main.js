@@ -1,7 +1,14 @@
+import { setCover } from "./journal.js";
+import cover from "./docs/post/2026-12-26.webp?inline";
+import { animateCoast } from "./coast.js";
+import { choices } from "./encounters.js";
+import { cameraBoxes, cameraDistance } from "./camera.js";
+import { enamel } from "./enamel.js";
+import { sites } from "./journey-data.js";
 import { adventure } from "./adventure.js";
 import { keyFor } from "./account.js";
 
-import { townTime, loadClock } from "./town-clock.js";
+import { townTime, loadClock, townDay, setTownClock, setMode } from "./town-clock.js";
 import { avatar, overhead } from "./overhead.js";
 import { install } from "./social.js";
 import { animateLake } from "./details.js";
@@ -10,7 +17,6 @@ import {
   Eye,
   createElement,
   Camera,
-  Map as MapIcon,
   Sun,
   Moon,
   HelpCircle,
@@ -24,8 +30,7 @@ import {
 import {
   scene,
   V,
-  houses,
-  height,
+  region,
   abs,
   hypot,
   PI,
@@ -70,7 +75,8 @@ function icon(s, i, label = "") {
   if (b.title) b.setAttribute("aria-label", b.title);
 }
 icon("#photo", Camera);
-icon("#map", MapIcon);
+enamel();
+setCover(cover);
 icon("#sound", VolumeX);
 icon("#help", HelpCircle);
 icon("#action", PersonStanding);
@@ -115,8 +121,7 @@ function toast(s) {
   toastTimer = setTimeout(() => ($("#toast").textContent = ""), 2400);
 }
 const draw = renderer ? null : overhead(canvas);
-const portraits =
-  renderer && makeRenderer(document.createElement("canvas"), true);
+const portraits = renderer && makeRenderer(document.createElement("canvas"), true);
 function portrait(p) {
   if (!portraits) return avatar(p);
   const r = portraits,
@@ -160,6 +165,7 @@ $("#view").onclick = () => {
   first = !first;
   $("#view").classList.toggle("primary", first);
   pitch = first ? 0 : 0.16;
+  lastSubject = null;
   toast(first ? "第一人称 · 拖动转头" : "第三人称");
 };
 function setManual(control) {
@@ -168,7 +174,7 @@ function setManual(control) {
   $("#action").hidden = !manual;
 }
 function watch(p) {
-  if (game.inside()) return;
+  if (game.inside() || game.riding()) return;
   clearMovement();
   if (manual) {
     reset(current);
@@ -177,9 +183,16 @@ function watch(p) {
   // Switching the camera must leave the resident's route and activity intact.
   current = p;
   near = null;
-  residents.forEach((q) => q.btn.classList.toggle("selected", q === p));
+  residents.forEach((q) => {
+    q.btn.classList.toggle("selected", q === p);
+    q.btn.setAttribute("aria-pressed", q === p);
+  });
   setManual(false);
-  toast(p.name + "会按自己的日程活动");
+  if (previous) toast(p.name + "会按自己的日程活动");
+}
+function startWalking() {
+  takeControl();
+  if (current.sceneAction || current.trip) reset(current);
 }
 function takeControl() {
   if (manual) return;
@@ -191,26 +204,21 @@ if (!savedClock) saveClock();
 $("#toast").textContent = "";
 $("#release").onclick = () => (manual ? watch(current) : takeControl());
 function interact(follow) {
-  if (
-    (follow && game.inside()) ||
-    !near ||
-    (!follow && near.pos.distanceTo(current.pos) > 3.8)
-  )
+  if ((follow && game.inside()) || !near || (!follow && near.pos.distanceTo(current.pos) > 3.8))
     return;
   if (follow) {
+    for (const q of residents) if (q !== near && q.follow) reset(q);
     let on = !near.follow;
     reset(near);
     near.follow = on;
     toast(near.name + (on ? "加入了散步" : "回去忙了"));
   } else {
-    chat(current, near, true);
+    if (near.sceneAction || current.sceneAction) return;
+    social.wave(current, near);
     near.pause = 2.8;
     near.act = "散步";
     near.wave = current.wave = 2.4;
-    near.root.rotation.y = Math.atan2(
-      current.pos.x - near.pos.x,
-      current.pos.z - near.pos.z,
-    );
+    near.root.rotation.y = Math.atan2(current.pos.x - near.pos.x, current.pos.z - near.pos.z);
     current.root.rotation.y = near.root.rotation.y + PI;
     current.act = "散步";
     toast(
@@ -252,24 +260,80 @@ function clearMovement() {
 }
 function panel(title, html) {
   clearMovement();
-  dialog.scrollTop = 0;
+  article.scrollTop = 0;
   article.innerHTML = "<h2>" + title + "</h2>" + html;
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 const game = adventure({
   get: () => current,
   takeControl,
+  watch,
+  clock: () => ({
+    day: townDay(timing, Date.now()),
+    hour: townTime(timing, Date.now()),
+    real: timing.real,
+  }),
+  skip: (day, h) => {
+    timing = setTownClock(timing, Date.now(), h, timing.rate, day);
+    hour = h;
+    saveClock();
+  },
+  note: (txt) => social.note(txt),
   panel,
   toast,
-  center: () => {
-    yaw = 0;
-    pitch = 0.15;
+  center: (p, friend) => {
+    const x = p?.pos.x || 0,
+      z = p?.pos.z || 0;
+    lastSubject = null;
+    const village = Math.abs(Math.abs(x) - 115) < 14 && Math.abs(Math.abs(z) - 42) < 2;
+    yaw = village
+      ? -0.98
+      : x > 422
+        ? -0.49
+        : x > 300 && x < 320
+          ? 0.69
+          : x > 142 && x < 154
+            ? -1.56
+            : 0;
+    pitch = first ? 0 : x > 422 ? -0.16 : x > 348 && x < 373 ? 0.035 : 0.15;
+    if (p && !friend) p.root.rotation.y = yaw + Math.PI;
   },
   manual: () => manual,
 });
 prepare();
 watch(game.start);
-const chat = install(residents, panel, toast, portraits);
+const walls = cameraBoxes();
+const social = install({
+  residents,
+  panel,
+  toast,
+  focus: () => current,
+  day: () => townDay(timing, Date.now()),
+  hour: () => hour,
+  watch,
+  where: locationOf,
+  deliver: game.deliver,
+  level: game.level,
+  inside: game.inside,
+  meet: game.findFriend,
+});
+$("#play").onclick = () => {
+  const q = near;
+  if (!q || q.sceneAction || q.pos.distanceTo(current.pos) > 3.8) return;
+  panel(
+    "和" + q.name + "一起玩",
+    "<p>选一件想做的事。两个人一起做完，日记里就会记下这次相遇。</p><div class='activities'></div>",
+  );
+  for (const script of choices(locationOf(current), hour, social.score(current, q))) {
+    const b = document.createElement("button");
+    b.textContent = script.name;
+    b.onclick = () => {
+      dialog.close();
+      if (!social.begin(current, q, script, true)) toast(q.name + "现在有点忙，等一下再试。");
+    };
+    $(".activities").append(b);
+  }
+};
 $("#close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close();
@@ -282,8 +346,8 @@ $("#help").onclick = () =>
       : "浏览器未能启动 WebGL 2，游戏已切换到俯视模式。要恢复 3D，请在 Chrome 设置的系统页面开启图形加速，重新启动浏览器。<p></p>") +
       "点头像或按数字键 1 到 9，镜头会跟着你选的居民。居民会继续按自己的日程活动。" +
       "<p>想自己带他走时，点右下角的「走路」，也可以直接按 WASD、方向键或推摇杆。点「自由生活」让他自己走。空格键可以在两种模式之间切换。</p>" +
-      "<p>按住 Shift 移动或把摇杆推到边缘可以疾跑。拖动画面转向，用滚轮或双指缩放。点小人图标选择活动，靠近邻居就能打招呼或结伴。</p>" +
-      "<p>点左上角调整时间。点相机或按 P 下载照片。按 M 打开地图，按 V 切换视角。点背包查看任务和账号，点日历看往日大事。地图里点地名可前往，找家门可以拜访朋友。按 H 隐藏或恢复界面。</p>",
+      "<p>按住 Shift 移动或把摇杆推到边缘可以疾跑。拖动画面转向，用滚轮或双指缩放。点小人图标选择活动，靠近邻居就能打招呼或结伴。点「一起玩」可以和邻居做游戏，亮起的头像表示他们正在互动。</p>" +
+      "<p>点左上角调整时间。点相机或按 P 下载照片。按 M 打开地图，按 V 切换视角。点背包查看任务和账号，点画报看当天的插画。点左上角的信封，跟着线索去找第七夜的邮船。</p><p>拖动地图可以看到海上的岛屿。点地名选「沿路走」，或搭邮车快行。升到 2、3、4 级会依次开放三段海上栈道。点「找家门」拜访朋友。按 H 隐藏或恢复界面。</p>",
   );
 $("#action").onclick = () => {
   panel(current.name + " · " + current.job, "<div>这会儿想做什么？</div>");
@@ -291,6 +355,7 @@ $("#action").onclick = () => {
     let b = document.createElement("button");
     b.textContent = s;
     b.onclick = () => {
+      reset(current);
       current.act = s === "招手" || s === "站立" ? "散步" : s;
       current.wave = s === "招手" ? 2 : 0;
       dialog.close();
@@ -300,9 +365,7 @@ $("#action").onclick = () => {
 };
 function clock(h) {
   let n = floor(h * 60);
-  return [floor(n / 60), n % 60]
-    .map((x) => String(x).padStart(2, "0"))
-    .join(":");
+  return [floor(n / 60), n % 60].map((x) => String(x).padStart(2, "0")).join(":");
 }
 function showClock() {
   hour = townTime(timing, Date.now());
@@ -310,12 +373,12 @@ function showClock() {
     "晴湖镇时间",
     `
  <div id="modes"><button id="real">现实时间</button><button id="custom">自定义时间</button></div>
- <b id="now">${clock(hour)}</b>
+ <div class="clock-caption">第 ${townDay(timing, Date.now())} 天</div><b id="now">${clock(hour)}</b>
  ${
    timing.real
      ? "<p>小镇跟随这台设备的本地时间。切回自定义时间后，原来的时钟会按之前的流速继续计时。</p>"
      : `<input aria-label="小时" type="range" min="0" max="1439" value="${floor(hour * 60)}">
- <div id="rates">流速　</div><p>正常流速下，现实中的 24 分钟等于镇上的一天。离开后时间照常流逝，暂停时保持不变。</p>`
+ <div id="rates">流速　</div><p>正常流速下，现实中的 24 分钟等于镇上的一天。离开后时间照常流逝，暂停时保持不变。移动滑块只改变时刻。想开始新的一天，可以睡到明早。</p><button id="sleep">睡到明早</button>`
  }`,
   );
   for (const real of [true, false]) {
@@ -323,14 +386,21 @@ function showClock() {
     btn.classList.toggle("primary", timing.real === real);
     btn.setAttribute("aria-pressed", String(timing.real === real));
     btn.onclick = () => {
-      timing.real = real;
+      timing = setMode(timing, Date.now(), real);
       saveClock();
       showClock();
     };
   }
   if (timing.real) return;
+  $("#sleep").onclick = () => {
+    timing = setTownClock(timing, Date.now(), 7, timing.rate, townDay(timing, Date.now()) + 1);
+    hour = 7;
+    saveClock();
+    dialog.close();
+    toast("早上好！新委托和采集点都准备好了。");
+  };
   function setClock(h, rate) {
-    timing = { hour: h, at: Date.now(), real: false, rate };
+    timing = setTownClock(timing, Date.now(), h, rate);
     hour = h;
     $("#now").textContent = clock(h);
     saveClock();
@@ -367,8 +437,8 @@ $("#sound").onclick = () => {
   let i = 0;
   function note() {
     let n = [
-        0, 7, 12, 16, 19, 16, 12, 7, -3, 4, 9, 12, 16, 12, 9, 4, -5, 2, 7, 11,
-        14, 11, 7, 2, -7, 0, 5, 9, 12, 9, 5, 0,
+        0, 7, 12, 16, 19, 16, 12, 7, -3, 4, 9, 12, 16, 12, 9, 4, -5, 2, 7, 11, 14, 11, 7, 2, -7,
+        0, 5, 9, 12, 9, 5, 0,
       ][i++ % 32],
       o = audio.createOscillator(),
       g = audio.createGain(),
@@ -385,6 +455,11 @@ $("#sound").onclick = () => {
   music = setInterval(note, 392);
 };
 const touches = new Map();
+let steerUntil = 0,
+  trackedScene = null,
+  viewYaw = 0,
+  lastDistance = 0,
+  lastSubject = null;
 function span() {
   let [a, b] = touches.values();
   return hypot(a.x - b.x, a.y - b.y);
@@ -396,6 +471,7 @@ canvas.onpointerdown = (e) => {
 canvas.onpointermove = (e) => {
   let last = touches.get(e.pointerId);
   if (!last) return;
+  steerUntil = time + 4;
   let x = e.clientX,
     y = e.clientY,
     old = touches.size === 2 ? span() : 0;
@@ -407,8 +483,7 @@ canvas.onpointermove = (e) => {
   }
 };
 canvas.onlostpointercapture = (e) => touches.delete(e.pointerId);
-canvas.onwheel = (e) =>
-  (distance = clamp(distance + e.deltaY * 0.006, 2.8, 13));
+canvas.onwheel = (e) => (distance = clamp(distance + e.deltaY * 0.006, 2.8, 13));
 stick.onpointerdown = (e) => {
   if (stickPointer !== null) return;
   stickPointer = e.pointerId;
@@ -423,9 +498,8 @@ stick.onpointermove = (e) => {
     offset = hypot(x, y),
     d = max(30, offset);
   joy = offset < 5 ? { x: 0, y: 0 } : { x: x / d, y: y / d };
-  if (joy.x || joy.y) takeControl();
-  $("#stick i").style.transform =
-    "translate(" + joy.x * 30 + "px," + joy.y * 30 + "px)";
+  if (joy.x || joy.y) startWalking();
+  $("#stick i").style.transform = "translate(" + joy.x * 30 + "px," + joy.y * 30 + "px)";
 };
 stick.onlostpointercapture = (e) => {
   if (stickPointer === e.pointerId) resetStick();
@@ -434,7 +508,17 @@ $("#photo").onclick = () => {
   try {
     // Redraw immediately because WebGL discards the buffer after presentation.
     if (renderer) renderer.render(scene, camera);
-    else draw(current, yaw, distance, hour, game.nodes);
+    else
+      draw(
+        current,
+        yaw,
+        distance,
+        hour,
+        game.nodes,
+        game.level(),
+        townDay(timing, Date.now()),
+        game.story,
+      );
     const image = canvas.toDataURL("image/png");
     if (image === "data:,") throw new Error("Empty canvas");
     const link = document.createElement("a");
@@ -461,31 +545,32 @@ $("#photo").onclick = () => {
   }
 };
 window.onkeydown = (e) => {
-  if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (dialog.open || game.riding() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space") e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (/^Key[WASD]$/.test(e.code) || e.code.startsWith("Arrow")) takeControl();
+  if (/^Key[WASD]$/.test(e.code) || e.code.startsWith("Arrow")) startWalking();
   if (e.code === "KeyV" && renderer) $("#view").click();
-  if (/^[1-9]$/.test(e.key) && !residents[+e.key - 1].btn.hidden)
-    watch(residents[+e.key - 1]);
-  if (e.code === "Space") $("#release").click();
+  if (/^[1-9]$/.test(e.key) && !residents[+e.key - 1].btn.hidden) watch(residents[+e.key - 1]);
+  if (e.code === "Space" && !game.inside()) $("#release").click();
   if (e.code === "KeyP") $("#photo").click();
   if (e.code === "KeyM") $("#map").click();
   if (e.code === "KeyH") document.body.classList.toggle("clean");
   if (e.code === "KeyE") interact(false);
+  if (e.code === "Escape" && current.trip) reset(current);
+  if (e.code === "KeyB") $("#pack").click();
+  if (e.code === "KeyJ") $("#diary").click();
+  if (e.code === "KeyQ" && !game.inside()) $("#quest").click();
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = clearMovement;
+let resized = true;
 window.onresize = () => {
+  resized = true;
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 0.85 ? 66 : 56;
   camera.updateProjectionMatrix();
-  const ratio = min(
-    devicePixelRatio,
-    1.65,
-    Math.sqrt(3300000 / (innerWidth * innerHeight)),
-  );
+  const ratio = min(devicePixelRatio, 1.65, Math.sqrt(3300000 / (innerWidth * innerHeight)));
   if (!renderer) {
     canvas.width = innerWidth * ratio;
     canvas.height = innerHeight * ratio;
@@ -495,92 +580,127 @@ window.onresize = () => {
   renderer.setSize(innerWidth, innerHeight);
 };
 window.onresize();
+function locationOf(p) {
+  const { x, z } = p.pos;
+  const nearest = sites.find((s) => hypot(x - s.x, z - s.z) < 4.5);
+  if (nearest) return nearest.name;
+  if (x > 500) return "客厅";
+  if (region(x)) return "海上栈道";
+  if (x > 105 && abs(z) < 12) return "东邮路";
+  return hypot(x + 115, z - 42) < 25
+    ? "苹果村"
+    : hypot(x - 115, z + 42) < 25
+      ? "雪松村"
+      : snow(x, z) > 0.5
+        ? "雪岭"
+        : z < -8 && abs(x) < 2 && z > -20
+          ? "湖心栈桥"
+          : x < -44
+            ? "松林"
+            : z > 48
+              ? "南草甸"
+              : z > 32
+                ? "花园街"
+                : z < -5
+                  ? "晴湖岸"
+                  : x > 20
+                    ? "东街"
+                    : x < -20
+                      ? "西街"
+                      : "湖畔街";
+}
+function put(sel, text) {
+  const el = $(sel);
+  if (el.textContent !== text) el.textContent = text;
+}
 function updateUI() {
-  let { x, z } = current.pos,
-    day = hour > 6 && hour < 18;
+  const day = hour > 6 && hour < 18;
   if (day !== daytime) {
     daytime = day;
     icon("#sun", day ? Sun : Moon);
     $("#sun").classList.toggle("night", !day);
+    document.body.classList.toggle("night", !day);
   }
-  $("#hour").textContent = clock(hour);
-  $("#place").textContent =
-    hypot(x + 115, z - 42) < 25
-      ? "苹果村"
-      : hypot(x - 115, z + 42) < 25
-        ? "雪松村"
-        : snow(x, z) > 0.5
-          ? "雪岭"
-          : z < -8 && abs(x) < 2 && z > -20
-            ? "湖心栈桥"
-            : x < -44
-              ? "松林"
-              : z > 48
-                ? "南草甸"
-                : z > 32
-                  ? "花园街"
-                  : z < -5
-                    ? "晴湖岸"
-                    : x > 20
-                      ? "东街"
-                      : x < -20
-                        ? "西街"
-                        : "湖畔街";
-  $("#status").textContent =
+  put("#hour", clock(hour));
+  put("#day", "第 " + townDay(timing, Date.now()) + " 天");
+  put("#rank", "Lv. " + game.level());
+  put("#place", locationOf(current));
+  const duet = current.sceneAction;
+  $("#bubble").hidden = !duet;
+  if (duet) {
+    put("#bubble b", duet.speaker.name);
+    put("#bubble span", duet.line);
+  }
+  $("#action").hidden = !manual || !!duet || !!current.trip;
+  put(
+    "#status",
     current.name +
-    "　·　" +
-    (manual
-      ? current.act === "散步"
-        ? current.job
-        : current.act
-      : current.path.length
-        ? "前往" + schedule(current, hour)[3]
-        : current.act);
+      "　·　" +
+      (duet
+        ? duet.script.name
+        : current.trip
+          ? "前往" + current.trip.name
+          : manual
+            ? current.act === "散步"
+              ? current.job
+              : current.act
+            : current.path.length
+              ? "前往" + schedule(current, hour)[3]
+              : current.act),
+  );
   near =
     manual &&
+    !duet &&
+    !current.trip &&
     residents
       .filter(
         (p) =>
-          p !== current && (p.follow || p.pos.distanceTo(current.pos) < 3.8),
+          p !== current &&
+          !p.away &&
+          !p.sceneAction &&
+          (p.follow || p.pos.distanceTo(current.pos) < 3.8),
       )
       .sort(
         (a, b) =>
+          Number(b.waitingUntil > time) - Number(a.waitingUntil > time) ||
           Number(b.follow) - Number(a.follow) ||
           a.pos.distanceTo(current.pos) - b.pos.distanceTo(current.pos),
       )[0];
-  if (!dialog.open) game.frame(time, near);
+  if (!dialog.open && !game.riding()) game.frame(time, near);
   $("#follow").hidden = game.inside();
   $("#social").hidden = !near;
   if (near) {
     $("#social span").textContent = near.name;
     $("#follow").textContent = near.follow ? "告别" : "同行";
-    $("#hello").hidden = near.pos.distanceTo(current.pos) > 3.8;
+    $("#play").hidden = $("#hello").hidden = near.pos.distanceTo(current.pos) > 3.8;
   }
 }
 const down = (a, b) => Number(keys.has(a) || keys.has(b));
 function frame(ms) {
   let dt = clamp((ms - previous) / 1000, 0.001, 0.075);
   previous = ms;
-  time += dt;
+  if (!dialog.open && !game.riding()) time += dt;
   hour = townTime(timing, Date.now());
   if (dialog.open && $("#now")) {
     const label = clock(hour);
     if ($("#now").textContent !== label) {
       $("#now").textContent = label;
-      if ($("input") && !$("input").matches(":active"))
-        $("input").value = floor(hour * 60);
+      if ($("input") && !$("input").matches(":active")) $("input").value = floor(hour * 60);
+      put(".clock-caption", "第 " + townDay(timing, Date.now()) + " 天");
     }
   }
-  if (!dialog.open) {
+  if (dialog.open && !resized) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  resized = false;
+  if (!dialog.open && !game.riding()) {
     let a = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft") + joy.x,
       b = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp") + joy.y;
     let input = {
       x: a * cos(yaw) + b * sin(yaw),
       z: b * cos(yaw) - a * sin(yaw),
-      speed:
-        down("ShiftLeft", "ShiftRight") || hypot(joy.x, joy.y) > 0.88
-          ? 12
-          : 5.2,
+      speed: down("ShiftLeft", "ShiftRight") || hypot(joy.x, joy.y) > 0.88 ? 12 : 5.2,
     };
     for (let p of residents) {
       if (p.away) continue;
@@ -594,75 +714,80 @@ function frame(ms) {
       }
       tick(p, dt, time, hour, manual ? current : null, input);
     }
-    for (let a of residents)
-      for (let b of residents) {
-        if (
-          game.inside() ||
-          a.away ||
-          b.away ||
-          a.id >= b.id ||
-          a.follow ||
-          b.follow ||
-          a.pause > 0 ||
-          b.pause > 0 ||
-          (manual && (current === a || current === b))
-        )
-          continue;
-        let gap = a.pos.distanceTo(b.pos);
-        if (
-          gap > 2.7 ||
-          gap < 1.1 ||
-          time < (a.greeted || 0) ||
-          time < (b.greeted || 0)
-        )
-          continue;
-        chat(a, b);
-        a.wave = b.wave = a.pause = b.pause = 1.65;
-        a.greeted = b.greeted = time + 28;
-        a.root.rotation.y = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
-        b.root.rotation.y = a.root.rotation.y + PI;
-      }
+    social.update(time, manual ? current : null, game.inside());
+  }
+  if (current.trip && current.path.length && time > steerUntil) {
+    const [x, z] = current.path[0];
+    const turn = Math.atan2(current.pos.x - x, current.pos.z - z) - yaw;
+    yaw += Math.atan2(sin(turn), cos(turn)) * Math.min(1, dt * 4);
   }
   if (!renderer) {
     updateUI();
-    draw(current, yaw, distance, hour, game.nodes);
+    draw(
+      current,
+      yaw,
+      distance,
+      hour,
+      game.nodes,
+      game.level(),
+      townDay(timing, Date.now()),
+      game.story,
+    );
     $("#loading").hidden = true;
     requestAnimationFrame(frame);
     return;
   }
   let target = current.pos.clone();
   target.y += current.act === "躺着" || current.act === "摔倒" ? 0.65 : 1.4;
+  if (current.sceneAction && !first) {
+    const action = current.sceneAction;
+    const partner = action.a === current ? action.b : action.a;
+    target.x = (target.x + partner.pos.x) / 2;
+    target.z = (target.z + partner.pos.z) / 2;
+  }
+  // Keep the beacon in frame without lifting the lens through a roof or wall.
+  const tower = first ? 0 : clamp((13 - Math.hypot(target.x - 435, target.z + 5.4)) / 7);
+  const dome = first ? 0 : clamp((16 - Math.hypot(target.x - 360, target.z + 9)) / 7);
+  target.y += tower * 1.8;
+  const range = 1 + tower * 0.91 + dome * 0.24;
   focus.copy(target);
-  const dir = new V(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
-  let d = first ? 0 : distance;
-  for (let i = 0.06; i < d; i += 0.09) {
-    const { x, y, z } = focus.clone().addScaledVector(dir, i);
-    if (
-      height(x, z) > y - 0.14 ||
-      (game.inside() && (abs(x - 600) > 4.72 || abs(z) > 4.22 || y > 4.45)) ||
-      houses.some((h) => {
-        const dx = x - h.x,
-          dz = z - h.z;
-        const front = dx * sin(h.turn) + dz * cos(h.turn);
-        return (
-          y < h.h + 0.2 &&
-          ((abs(dx) < h.w + 0.24 && abs(dz) < h.d + 0.24) ||
-            (abs(dx) < h.w + 0.93 && abs(dz) < h.d + 0.93 && y > h.h - 3.2) ||
-            (front > 3 &&
-              front < (h.cafe && y > 2.26 ? 4.82 : 3.7) &&
-              abs(dx * cos(h.turn) - dz * sin(h.turn)) < 4))
-        );
-      })
-    ) {
-      d = max(0, i - 0.11);
-      break;
+  const ray = (a) => new V(sin(a) * cos(pitch), sin(pitch), cos(a) * cos(pitch));
+  const action = first ? null : current.sceneAction;
+  if (action !== trackedScene) {
+    trackedScene = action;
+    if (action) {
+      // Prefer a view across their line of sight, choosing the unobstructed side.
+      const angle = Math.atan2(action.b.pos.x - action.a.pos.x, action.b.pos.z - action.a.pos.z);
+      const worth = (a) =>
+        cameraDistance(focus, ray(a), distance, game.inside(), walls) + cos(a - yaw) * 1.4;
+      const candidates = [angle + PI / 2, angle - PI / 2, angle + PI * 0.33, angle - PI * 0.33];
+      viewYaw = candidates.reduce((a, b) => (worth(a) > worth(b) ? a : b));
     }
   }
+  if (action && time > steerUntil) {
+    const change = viewYaw - yaw;
+    yaw += Math.atan2(sin(change), cos(change)) * Math.min(1, dt * 5);
+  }
+  const dir = ray(yaw);
+  const limit = cameraDistance(
+    focus,
+    dir,
+    first ? 0 : distance * range * (action ? 0.87 : 1),
+    game.inside(),
+    walls,
+  );
+  // Pull in immediately on contact, then ease back out as the wall clears.
+  const d =
+    lastSubject === current
+      ? Math.min(limit, lastDistance + Math.max(2, (limit - lastDistance) * 7) * dt)
+      : limit;
+  lastSubject = current;
+  lastDistance = d;
   camera.position.copy(focus).addScaledVector(dir, d);
   camera.lookAt(focus.clone().sub(dir));
-  for (const p of residents)
-    p.root.visible = !p.away && (p !== current || d > 0.68);
+  for (const p of residents) p.root.visible = !p.away && (p !== current || d > 0.68);
   animateLake(time);
+  animateCoast(time, hour, townDay(timing, Date.now()), game.level(), game.story);
   updateUI();
   lighting(renderer, camera, focus, hour, time);
   nightlights(clamp((sin(((hour - 6) * PI) / 12) + 0.18) * 2.4), focus);

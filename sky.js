@@ -44,9 +44,7 @@ scene.add(sky);
 const starsGeo = new T.BufferGeometry(),
   pts = [];
 for (let i = 0; i < 5400; i++) {
-  let v = new V(rand() - 0.5, rand() * 0.55, rand() - 0.5)
-    .normalize()
-    .multiplyScalar(310);
+  let v = new V(rand() - 0.5, rand() * 0.55, rand() - 0.5).normalize().multiplyScalar(310);
   pts.push(...v.toArray());
 }
 starsGeo.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
@@ -92,23 +90,14 @@ for (let layer = 0; layer < 3; layer++) {
       let a = (i * tau) / N + layer * 2,
         t = j / 24,
         q = a + t * 0.085;
-      let r =
-        237 +
-        layer * 32 +
-        t * 37 +
-        cos(q * 17) * 6 +
-        sin(q * 39) * 2 +
-        rand() * 1.6;
+      let r = 237 + layer * 32 + t * 37 + cos(q * 17) * 6 + sin(q * 39) * 2 + rand() * 1.6;
       let y =
         -6 +
-        t *
-          (36 +
-            layer * 17 +
-            sin(q * 11) * 10 +
-            cos(q * 19) * 7 +
-            sin(q * 51) * 3 +
-            rand() * 4);
-      points.push(r * sin(a), y * 0.73, r * cos(a));
+        t * (36 + layer * 17 + sin(q * 11) * 10 + cos(q * 19) * 7 + sin(q * 51) * 3 + rand() * 4);
+      // Route the far eastern ridges behind the archipelago, leaving open
+      // water on either side of the boardwalk.
+      const east = smooth((sin(a) - 0.48) / 0.41);
+      points.push(r * sin(a) + east * 358, y * 0.73, r * cos(a));
       let color = new C([0x498579, 0x557b98, 0x698698][layer]).lerp(
         new C(0xf3fbff),
         smooth((y - 42 + sin(a * 56) * 4 + rand() * 7) / 6),
@@ -147,16 +136,7 @@ for (let i = 0; i < 23; i++) {
     p = group(clouds, 218 * sin(a), 54 + rand() * 58, 218 * cos(a));
   p.rotation.y = a;
   for (let j = 0; j < 10; j++)
-    R(
-      p,
-      cm,
-      (rand() - 0.5) * 46,
-      rand() * 4,
-      rand() * 8,
-      6 + rand() * 9,
-      2 + rand() * 7,
-      8,
-    );
+    R(p, cm, (rand() - 0.5) * 46, rand() * 4, rand() * 8, 6 + rand() * 9, 2 + rand() * 7, 8);
 }
 const rt = new T.WebGLRenderTarget(640, 360),
   mirror = new T.PerspectiveCamera(),
@@ -203,6 +183,7 @@ export function lighting(renderer, cam, target, hour, time) {
   u.light.value = day;
   stars.material.opacity = moon.material.opacity = 1 - day;
   cm.opacity = day * 0.95;
+  clouds.position.x = Math.max(0, cam.position.x - 130);
   clouds.rotation.y = time * 0.002;
   scene.fog.color.copy(u.bottom.value);
   scene.fog.density = 0.0066;
@@ -217,11 +198,7 @@ export function lighting(renderer, cam, target, hour, time) {
   sun.target.position.copy(target);
   sun.position
     .copy(target)
-    .add(
-      new V(cos(a), max(0.36, abs(sin(a))), 0.48)
-        .normalize()
-        .multiplyScalar(68),
-    );
+    .add(new V(cos(a), max(0.36, abs(sin(a))), 0.48).normalize().multiplyScalar(68));
   glass.emissive.set(0xffad48).multiplyScalar(1 - day);
   lamps.color.set(0xffedb2);
   water.material.uniforms.time.value = time;

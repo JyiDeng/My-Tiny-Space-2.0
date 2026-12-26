@@ -1,3 +1,4 @@
+import { coast } from "./coast.js";
 import * as T from "three";
 import {
   scene,
@@ -40,16 +41,7 @@ function planter(p, x, y, z, w) {
   for (let i = 0; i < 9; i++) {
     let u = x + (rand() - 0.5) * w;
     R(p, 0x46853f, u, y + 0.17, z, 0.16, 0.13, 0.16);
-    R(
-      p,
-      pick([0xff4051, 0xff8967, 0xffe7ba]),
-      u,
-      y + 0.3,
-      z + 0.07,
-      0.095,
-      0.11,
-      0.1,
-    );
+    R(p, pick([0xff4051, 0xff8967, 0xffe7ba]), u, y + 0.3, z + 0.07, 0.095, 0.11, 0.1);
   }
 }
 function chalet(x, z, turn, n, cafe = false) {
@@ -62,7 +54,7 @@ function chalet(x, z, turn, n, cafe = false) {
     trim = pick([0x24766f, 0x387181, 0x994331]),
     wall = pick([0xffe4ae, 0xfff0ce, 0xfac385, 0xffd4aa]);
   let side = abs(sin(turn)) > 0.5;
-  block(x, z, side ? 3.36 : 4, side ? 4 : 3.36);
+  block(x, z, side ? 3.43 : 4.28, side ? 4.28 : 3.43);
   houses.push({
     x,
     z,
@@ -71,6 +63,8 @@ function chalet(x, z, turn, n, cafe = false) {
     w: side ? 3 : 3.8,
     d: side ? 3.8 : 3,
     h: y + h + 2.8,
+    base: y,
+    eave: y + h,
   });
   B(p, wall, 0, h / 2 - 0.15, 0, w, h + 0.3, 6);
   B(p, 0x947a68, 0, 0.2, 0, w + 0.18, 0.62, 6.18);
@@ -92,22 +86,9 @@ function chalet(x, z, turn, n, cafe = false) {
         -i * 0.47,
       );
     for (let j = 0; j < 17; j++)
-      B(
-        p,
-        roof,
-        i * 2.18,
-        h + 1.26,
-        j * 0.45 - 3.6,
-        5.08,
-        0.105,
-        0.07,
-        0,
-        0,
-        -i * 0.55,
-      );
+      B(p, roof, i * 2.18, h + 1.26, j * 0.45 - 3.6, 5.08, 0.105, 0.07, 0, 0, -i * 0.55);
   }
-  for (let j = 0; j < 12; j++)
-    B(p, wood, 0, h + 0.1 + j * 0.193, 0, 7.7 - j * 0.64, 0.18, 6.01);
+  for (let j = 0; j < 12; j++) B(p, wood, 0, h + 0.1 + j * 0.193, 0, 7.7 - j * 0.64, 0.18, 6.01);
   B(p, dark, 0, h + 2.59, 0, 0.26, 0.23, 7.6);
   B(p, 0xb26b4d, 2.44, h + 1.96, -1.48, 0.74, 2.75, 0.8);
   B(p, cream, 2.44, h + 3.33, -1.48, 0.89, 0.2, 0.94);
@@ -130,8 +111,7 @@ function chalet(x, z, turn, n, cafe = false) {
       windowAt(p, 2.34 * i, 1.67 + j * 2.96, 3.04);
       let q = group(p);
       q.rotation.y = (i * PI) / 2;
-      for (let k of [-1, 1])
-        windowAt(q, k * 1.49, 1.67 + j * 2.96, 3.82, false);
+      for (let k of [-1, 1]) windowAt(q, k * 1.49, 1.67 + j * 2.96, 3.82, false);
     }
     if (j > 0) windowAt(p, 0, 1.67 + j * 2.96, 3.04, false);
   }
@@ -146,6 +126,10 @@ function chalet(x, z, turn, n, cafe = false) {
       B(p, c, (j - 8) * 0.44, 2.95, 3.81, 0.444, 0.1, 1.74, 0.27);
       B(p, c, (j - 8) * 0.44, 2.58, 4.63, 0.444, 0.33, 0.1);
     }
+  // Foliage can fade near the camera. Facades and roofs stay fully opaque.
+  p.traverse((o) => {
+    if (o.isMesh) o.userData.building = true;
+  });
 }
 function tree(x, z, s, fir) {
   let y = height(x, z),
@@ -158,19 +142,7 @@ function tree(x, z, s, fir) {
       let a = s * (1.62 - j * 0.255),
         b = y + (2.15 + j * 1.04) * s;
       K(land, shade, x, b, z, a, s * 2.85, a, 0, j);
-      if (white)
-        K(
-          land,
-          0xecf8ff,
-          x,
-          b + s * 0.32,
-          z,
-          a * 0.91,
-          s * 2.52,
-          a * 0.91,
-          0,
-          j,
-        );
+      if (white) K(land, 0xecf8ff, x, b + s * 0.32, z, a * 0.91, s * 2.52, a * 0.91, 0, j);
     }
   } else {
     let palette = pick([
@@ -231,9 +203,7 @@ const bulbs = Array.from({ length: 3 }, () => {
 export function nightlights(day, focus) {
   if (day < 1)
     halos.sort(
-      (a, b) =>
-        a.position.distanceToSquared(focus) -
-        b.position.distanceToSquared(focus),
+      (a, b) => a.position.distanceToSquared(focus) - b.position.distanceToSquared(focus),
     );
   bulbs.forEach((b, i) => {
     b.position.copy(halos[i].position);
@@ -249,8 +219,7 @@ function fence(x, z, n, angle = 0) {
   for (let j = 0; j <= n; j++) {
     B(p, wood, j * 1.6, 0.48, 0, 0.15, 1.18, 0.15);
     if (j < n) {
-      for (let y of [0.36, 0.86])
-        B(p, 0xae6d37, j * 1.6 + 0.8, y, 0, 1.6, 0.14, 0.11);
+      for (let y of [0.36, 0.86]) B(p, 0xae6d37, j * 1.6 + 0.8, y, 0, 1.6, 0.14, 0.11);
       block(
         x + (j + 0.5) * 1.6 * cos(angle),
         z - (j + 0.5) * 1.6 * sin(angle),
@@ -264,17 +233,7 @@ function blooms() {
   let verts = [],
     cols = [];
   function tri(x, y, z, w, h, c, dx, dz) {
-    verts.push(
-      x - w,
-      y,
-      z - w * 0.4,
-      x + w,
-      y,
-      z + w * 0.4,
-      x + dx,
-      y + h,
-      z + dz,
-    );
+    verts.push(x - w, y, z - w * 0.4, x + w, y, z + w * 0.4, x + dx, y + h, z + dz);
     for (let k = 0; k < 3; k++) cols.push(c.r, c.g, c.b);
   }
   for (let i = 0; i < 43000; i++) {
@@ -284,13 +243,7 @@ function blooms() {
       x *= 0.24;
       z *= 0.27;
     }
-    if (
-      lake(x, z) < 1.04 ||
-      snow(x, z) > 0.35 ||
-      road(x, z) < 2.28 ||
-      !free(x, z)
-    )
-      continue;
+    if (lake(x, z) < 1.04 || snow(x, z) > 0.35 || road(x, z) < 2.28 || !free(x, z)) continue;
     let y = height(x, z) - 0.04,
       h = 0.13 + rand() * 0.24,
       c = new C(pick([0xa3cf35, 0x6ca82b, 0x86bd36, 0xd3dc44]));
@@ -299,26 +252,14 @@ function blooms() {
     if (rand() < 0.22) {
       let col = new C(pick([0xfffbea, 0xffb218, 0xff6679, 0xfffbee, 0xaf87ff]));
       for (let k = 0; k < 4; k++)
-        tri(
-          x,
-          y + h,
-          z,
-          0.066,
-          0.089,
-          col,
-          0.119 * cos(k * 1.57),
-          0.109 * sin(k * 1.57),
-        );
+        tri(x, y + h, z, 0.066, 0.089, col, 0.119 * cos(k * 1.57), 0.109 * sin(k * 1.57));
     }
   }
   let g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
   g.computeVertexNormals();
-  let o = new T.Mesh(
-    g,
-    new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
-  );
+  let o = new T.Mesh(g, new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }));
   o.receiveShadow = true;
   scene.add(o);
 }
@@ -422,11 +363,7 @@ export function town() {
         r = 2.55 * Math.sqrt(1 - t * t);
       R(
         land,
-        pick(
-          side < 0
-            ? [0x69a136, 0x99c53b, 0xbfda52]
-            : [0xe87a35, 0xff9743, 0xfeb34b],
-        ),
+        pick(side < 0 ? [0x69a136, 0x99c53b, 0xbfda52] : [0xe87a35, 0xff9743, 0xfeb34b]),
         5.25 * side + r * cos(a),
         5.12 + t * 2.15,
         -4.86 + r * sin(a),
@@ -442,13 +379,7 @@ export function town() {
       cz = -42 * side;
     for (let row of [-1, 1]) {
       for (let dx of [-12, 0, 12]) {
-        chalet(
-          cx + dx,
-          cz + row * 9,
-          row > 0 ? PI : 0,
-          side > 0 ? 2 : 1,
-          dx === 0,
-        );
+        chalet(cx + dx, cz + row * 9, row > 0 ? PI : 0, side > 0 ? 2 : 1, dx === 0);
         lamp(cx + dx + 3, cz + row * 3);
       }
       for (let i = -4; i <= 4; i++) {
@@ -475,6 +406,7 @@ export function town() {
       z = rand() * 312 - 156;
     if (
       max(abs(x), abs(z)) < 102 ||
+      x > 151 ||
       road(x, z) < 4 ||
       Math.hypot(abs(x) - 115, abs(z) - 42) < 26
     )
@@ -482,5 +414,6 @@ export function town() {
     tree(x, z, 0.65 + rand(), x > 0 || z < 0);
   }
   blooms();
+  coast();
   bake();
 }

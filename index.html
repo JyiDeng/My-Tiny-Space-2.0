@@ -16,44 +16,67 @@
   </head>
   <body>
     <canvas id="world"></canvas>
-    <div id="loading">正在前往晴湖镇…</div>
+    <div id="loading">
+      <div class="loading-card">
+        <small>湖畔邮局　✦　特快专递</small>
+        <h1>晴湖镇</h1>
+        <p>邮船正在靠岸…</p>
+      </div>
+    </div>
     <header>
-      <button id="clock" title="调整时间">
-        <span id="sun"></span>
-        <div><b id="hour">09:20</b><small id="place">湖畔街</small></div>
-      </button>
-      <nav>
-        <button id="photo" title="拍照下载 P"></button>
-        <button id="diary" title="小镇日记">日记</button>
-        <button id="map" title="小镇地图 M"></button
-        ><button id="sound" title="背景音乐"></button
-        ><button id="help" title="玩法说明"></button>
-      </nav>
+      <div id="townbar">
+        <button id="clock" title="调整时间">
+          <span id="sun"></span>
+          <div><small id="day">第 1 天</small><b id="hour"></b></div>
+          <div class="where"><small id="rank">Lv. 1</small><b id="place">湖畔街</b></div>
+        </button>
+        <button id="quest" title="主线故事">
+          <span class="wax"></span><span><small></small><b></b></span>
+        </button>
+      </div>
+      <div id="menu">
+        <nav>
+          <button id="map" title="小镇地图 M">地图</button>
+          <button id="pack" title="背包与每日委托">背包</button>
+          <button id="diary" title="小镇日记">日记</button>
+          <button id="calendar" title="晴湖画报">画报</button>
+        </nav>
+        <div id="tools">
+          <button id="photo" title="拍照下载 P"></button>
+          <button id="view" title="第一人称 V"></button>
+          <button id="sound" title="背景音乐"></button>
+          <button id="help" title="玩法说明"></button>
+        </div>
+        <button id="backHome" hidden>返回晴湖镇</button>
+      </div>
     </header>
-    <div id="tools">
-      <button id="calendar" title="往日大事">📅</button
-      ><button id="pack" title="背包与每日任务">🎒</button
-      ><button id="view" title="第一人称 V"></button>
-    </div>
-    <div id="nearby">
-      <button id="door"></button><button id="pickup"></button
-      ><button id="do"></button>
-    </div>
-    <div id="toast"></div>
-    <div id="stick"><i></i></div>
-    <section id="social">
-      <span></span><button id="trade">交换</button
-      ><button id="hello">招手</button><button id="follow">同行</button>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="bubble" hidden><b></b><span></span></div>
+    <section id="trip" hidden>
+      <b></b><button id="skipTrip">搭邮车</button><button id="stopTrip">停下</button>
     </section>
+    <div id="interactions">
+      <section id="social" hidden>
+        <span></span>
+        <button id="play">一起玩</button><button id="trade">交换</button>
+        <button id="hello">招手</button><button id="follow">同行</button>
+      </section>
+      <div id="nearby">
+        <button id="inspect" class="primary" hidden></button>
+        <button id="door" hidden></button><button id="pickup" hidden></button
+        ><button id="do" hidden></button>
+      </div>
+    </div>
+    <div id="stick" aria-label="控制走路方向"><i></i></div>
     <footer>
       <div id="status"></div>
-      <div id="roster"></div>
+      <div id="roster" aria-label="切换居民"></div>
     </footer>
-    <aside>
-      <button id="action" title="选择活动"></button
-      ><button id="release"></button>
-    </aside>
-    <div id="tips"><kbd>W A S D</kbd> 移动　Shift 疾跑　拖动转向　滚轮缩放</div>
+    <aside><button id="action" title="选择活动"></button><button id="release"></button></aside>
+    <div id="tips"><kbd>WASD</kbd> 走路　<kbd>Shift</kbd> 疾跑　<kbd>H</kbd> 隐藏界面</div>
+    <div id="transit" hidden>
+      <div><i></i><b></b></div>
+    </div>
     <dialog>
       <article></article>
       <button id="close" aria-label="关闭"></button>

@@ -1,5 +1,6 @@
 export const account = localStorageSafe("tiny-space.active") || "1";
 function localStorageSafe(key) {
+  if (typeof window === "undefined") return null;
   try {
     return localStorage.getItem(key);
   } catch {
