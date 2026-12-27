@@ -190,12 +190,19 @@ export const B = (p, ...a) => mesh(p, box, ...a),
   P = (p, ...a) => mesh(p, pole, ...a),
   K = (p, ...a) => mesh(p, pine, ...a);
 export const land = group(scene);
+// A batch must never mix a walkable surface or a facade with fading scenery.
+export function keepOpaque(root) {
+  root.traverse((part) => {
+    if (part.isMesh) part.userData.keepOpaque = true;
+  });
+}
+export const fadeDepth = { value: 0 };
 export function bake() {
   land.updateMatrixWorld();
   land.traverse((o) => {
     if (!o.isMesh) return;
     let key =
-      (o.userData.building ? "house" : "land") +
+      (o.userData.keepOpaque ? "solid" : "scenery") +
       o.geometry.id +
       "_" +
       floor(o.matrixWorld.elements[12] / 30) +
@@ -205,14 +212,16 @@ export function bake() {
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(o);
   });
-  const white = new T.MeshStandardMaterial({ roughness: 1 });
+  const scenery = new T.MeshStandardMaterial({ roughness: 1 });
   // Fade nearby foliage and posts that would obscure the central character.
-  white.onBeforeCompile = (shader) => {
+  scenery.onBeforeCompile = (shader) => {
+    shader.uniforms.fadeDepth = fadeDepth;
+    shader.fragmentShader = "uniform float fadeDepth;\n" + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <clipping_planes_fragment>",
       `#include <clipping_planes_fragment>
  float radius=length(vViewPosition.xy);
- if(vViewPosition.z<3.4&&radius<1.45&&vViewPosition.y<1.0){
+ if(vViewPosition.z<fadeDepth&&radius<1.45&&vViewPosition.y<1.0){
  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
  if(noise>smoothstep(.55,1.45,radius))discard;
  }`,
@@ -224,7 +233,7 @@ export function bake() {
       paint = m !== glass && m !== lamps;
     let inst = new T.InstancedMesh(
       a[0].geometry,
-      paint ? (a[0].userData.building ? solid : white) : m,
+      paint ? (a[0].userData.keepOpaque ? solid : scenery) : m,
       a.length,
     );
     a.forEach((o, i) => {
@@ -264,6 +273,7 @@ export function terrain() {
   let m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }));
   m.receiveShadow = true;
   scene.add(m);
+  const paving = group(land);
   // Offset rows of irregular stone pavers
   for (let j = -13; j < 87; j++)
     for (let i = -64; i < 66; i++) {
@@ -272,7 +282,7 @@ export function terrain() {
         d = road(x, z);
       if (d > 1.95 + rand() * 0.3 || lake(x, z) < 1.05) continue;
       R(
-        land,
+        paving,
         pick([0xf3d6ad, 0xf2d2a1, 0xe3bf94, 0xeac795]),
         x,
         height(x, z) - 0.028,
@@ -284,8 +294,11 @@ export function terrain() {
         rand() * 0.24,
       );
     }
+  // Recessed timber behind the seams keeps reflections below the deck.
+  B(paving, 0x79452b, 0, 0.056, -12.805, 3.36, 0.12, 12);
   for (let i = 0; i < 28; i++)
-    B(land, i % 2 ? 0xb87745 : 0xc98958, 0, 0.135, -7 - i * 0.43, 3.4, 0.16, 0.405);
+    B(paving, i % 2 ? 0xb87745 : 0xc98958, 0, 0.135, -7 - i * 0.43, 3.4, 0.16, 0.405);
+  keepOpaque(paving);
   for (let x of [-1.53, 1.53])
     for (let z = -8; z > -20; z -= 2.6) {
       P(land, 0x70412c, x, 0, z, 0.12, 1.65, 0.12);

@@ -1,5 +1,6 @@
 import {
   land,
+  keepOpaque,
   group,
   houses,
   islands,
@@ -20,15 +21,12 @@ const cedar = 0x74402b,
   cream = 0xffedc8,
   brass = 0xe7aa45,
   navy = 0x233959;
-const solid = (parent) =>
-  parent.traverse((o) => {
-    if (o.isMesh) o.userData.building = true;
-  });
 
 function grounds(g, star) {
   // Keep a clear east to west route between the two bridgeheads.
-  P(g, star ? 0x92b6ae : 0xb0c761, 0, -0.34, 0, 15.7, 0.68, 15.7);
-  P(g, 0xe9c187, 0, -0.77, 0, 16.45, 1, 16.45);
+  const paving = group(g);
+  P(paving, star ? 0x92b6ae : 0xb0c761, 0, -0.34, 0, 15.7, 0.68, 15.7);
+  P(paving, 0xe9c187, 0, -0.77, 0, 16.45, 1, 16.45);
   for (let j = 0; j < 31; j++) {
     const a = (j * tau) / 31,
       x = sin(a) * 14,
@@ -111,7 +109,7 @@ function grounds(g, star) {
       z = (Math.floor(j / 32) - 1) * 0.75 + sin(j * 15) * 0.07;
     if (j > 95 || (Math.abs(x) < 1.7 && z <= 0)) continue;
     R(
-      g,
+      paving,
       star ? (j % 3 === 1 ? 0xaabcc7 : 0xbecfcd) : j % 3 ? 0xf0cb84 : 0xe6b475,
       x,
       0.004,
@@ -125,7 +123,7 @@ function grounds(g, star) {
   }
   for (let j = 0; j < 8; j++)
     B(
-      g,
+      paving,
       star ? 0x649292 : j % 2 ? 0xe6b77e : 0xf2cd91,
       0,
       0.027,
@@ -134,6 +132,7 @@ function grounds(g, star) {
       0.063,
       0.778,
     );
+  keepOpaque(paving);
   for (const side of [-1, 1]) {
     for (let j = 0; j < 7; j++) {
       const x = side * (4.2 + j * 0.91);
@@ -269,7 +268,7 @@ function facade(g, star) {
         (-j * PI) / 6,
       );
   }
-  solid(g);
+  keepOpaque(g);
 }
 export function cottages() {
   islands.forEach((x, i) => {

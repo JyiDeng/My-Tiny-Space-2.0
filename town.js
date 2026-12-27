@@ -3,6 +3,7 @@ import * as T from "three";
 import {
   scene,
   land,
+  keepOpaque,
   V,
   C,
   rand,
@@ -127,9 +128,7 @@ function chalet(x, z, turn, n, cafe = false) {
       B(p, c, (j - 8) * 0.44, 2.58, 4.63, 0.444, 0.33, 0.1);
     }
   // Foliage can fade near the camera. Facades and roofs stay fully opaque.
-  p.traverse((o) => {
-    if (o.isMesh) o.userData.building = true;
-  });
+  keepOpaque(p);
 }
 function tree(x, z, s, fir) {
   let y = height(x, z),

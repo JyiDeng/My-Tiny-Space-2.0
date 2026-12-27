@@ -3,6 +3,7 @@ import * as T from "three";
 import {
   block,
   land,
+  keepOpaque,
   scene,
   group,
   B,
@@ -162,9 +163,7 @@ function lighthouse() {
   K(tower, red, 0, 11.22, 0, 2.08, 1.4, 2.08);
   P(tower, brass, 0, 12, 0, 0.05, 1.35, 0.05);
   S(tower, brass, 0, 12.81, 0, 0.21, 0.21, 0.21);
-  tower.traverse((o) => {
-    if (o.isMesh) o.userData.building = true;
-  });
+  keepOpaque(tower);
   beam = group(scene, 435, 9.29, -5.4);
   const mat = new T.MeshBasicMaterial({
     color: 0xffe6a3,
@@ -331,9 +330,7 @@ function shore(x, r) {
         0.11,
         0.4 + j * 0.12,
       );
-    gate.traverse((m) => {
-      if (m.isMesh) m.userData.building = true;
-    });
+    keepOpaque(gate);
     for (let j = 0; j < 14; j++) {
       const a = j * 0.26 + 0.02;
       if (Math.abs(sin(a)) < 0.5) continue;
@@ -403,9 +400,7 @@ function oldRoute() {
   }
   B(kiosk, pine, 0, 2, 0, 1.87, 0.52, 0.14);
   for (let i = -1; i <= 1; i++) S(kiosk, brass, i * 0.43, 2, 0.079, 0.139, 0.155, 0.07);
-  kiosk.traverse((m) => {
-    if (m.isMesh) m.userData.building = true;
-  });
+  keepOpaque(kiosk);
   const pole = group(land, 112.1, 15, -44.82);
   for (const side of [-1, 1]) {
     P(pole, cedar, side * 1.68, 1.6, 0, 0.115, 3.2, 0.115);
@@ -430,7 +425,7 @@ export function coast() {
   for (const [x, r] of islets) {
     if (![260, 360].includes(x)) {
       shore(x, r);
-      P(land, 0xeac482, x, -0.39, 0, r, 0.78, r);
+      keepOpaque(P(land, 0xeac482, x, -0.39, 0, r, 0.78, r));
       for (let i = 0; i < 26; i++) {
         const a = (i * tau) / 26;
         if (Math.abs(cos(a)) < 0.29) continue;
@@ -466,9 +461,13 @@ export function coast() {
       S(land, ivory, x, 0.71, -2.5, 0.74, 0.74, 0.74);
     }
   }
+  // Carry the timber backing through the joins with the island shores.
+  keepOpaque(B(land, cedar, (151 + 435) / 2, -0.15, 0, 435 - 151, 0.12, 4.38));
   for (let x = 151; x <= 435; x += 0.68) {
     if (islets.some(([cx, r]) => Math.abs(x - cx) < r - 0.68)) continue;
-    B(land, Math.cos(x * 6) > 0.2 ? 0xbf7847 : 0xd69456, x, -0.094, 0, 0.657, 0.18, 4.42);
+    keepOpaque(
+      B(land, Math.cos(x * 6) > 0.2 ? 0xbf7847 : 0xd69456, x, -0.094, 0, 0.657, 0.18, 4.42),
+    );
     if (Math.floor((x - 151) / 0.68 + 0.1) % 5 === 0) {
       for (const s of [-1, 1]) {
         P(land, cedar, x, -0.31, 2.06 * s, 0.147, 2.6, 0.147);

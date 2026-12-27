@@ -29,6 +29,7 @@ import {
 } from "lucide";
 import {
   scene,
+  fadeDepth,
   V,
   region,
   abs,
@@ -821,7 +822,11 @@ function frame(ms) {
   animateLake(time);
   animateCoast(time, hour, townDay(timing, Date.now()), game.level(), game.story);
   updateUI();
+  // Only fade obstructions between the third-person lens and a visible avatar.
+  // A lake reflection and a first-person view have no avatar to reveal.
+  fadeDepth.value = 0;
   lighting(renderer, camera, focus, hour, time, game.inside());
+  fadeDepth.value = current.root.visible ? min(3.4, d) : 0;
   nightlights(clamp((sin(((hour - 6) * PI) / 12) + 0.18) * 2.4), focus);
   renderer.render(scene, camera);
   $("#loading").hidden = true;
